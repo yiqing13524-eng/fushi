@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>登录 | 浙江师范大学计算机复试模拟台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="login-body">
+    <main class="login-shell">
+      <section class="login-card">
+        <div>
+          <p class="eyebrow">Admin / User Login</p>
+          <h1>浙江师范大学计算机复试模拟台</h1>
+          <p class="hero-text">只有管理员创建的账号可以登录。普通用户不能自行注册。</p>
+        </div>
+        <form id="loginForm" class="login-form">
+          <label>
+            <span>账户名</span>
+            <input id="loginUsername" type="text" autocomplete="username" placeholder="请输入账户名" />
+          </label>
+          <label>
+            <span>密码</span>
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="请输入密码" />
+          </label>
+          <button id="loginSubmitBtn" class="primary-btn" type="submit">登录系统</button>
+          <p id="loginMessage" class="login-message"></p>
+        </form>
+      </section>
+    </main>
+    <script src="./login.js"></script>
+  </body>
+</html>

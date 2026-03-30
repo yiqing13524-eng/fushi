@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>浙江师范大学计算机复试模拟台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">ZJNU CS Rehearsal Console</p>
+          <h1>浙江师范大学计算机考研复试模拟台</h1>
+          <p class="hero-text">
+            面向老师侧使用。页面只保留抽题、评分、点评、改进建议和报告输出，方便你边面试边记录。
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button id="drawAllBtn" class="primary-btn">一键抽取本轮题目</button>
+          <button id="generateReportBtn" class="secondary-btn">生成复试报告</button>
+          <button id="printReportBtn" class="secondary-btn">打印 / 导出 PDF</button>
+          <button id="copyReportBtn" class="ghost-btn">复制报告</button>
+          <button id="downloadReportBtn" class="ghost-btn">下载报告</button>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="panel control-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Live Console</p>
+              <h2>模拟控制台</h2>
+            </div>
+            <p class="panel-note">只保留老师端需要的控制项：计时、权重、评分概览和报告导出。</p>
+          </div>
+
+          <div class="compact-info-grid">
+            <label>
+              <span>考生姓名</span>
+              <input id="candidateName" type="text" placeholder="例如：张三" />
+            </label>
+            <label>
+              <span>本科院校</span>
+              <input id="candidateSchool" type="text" placeholder="例如：浙江某某学院" />
+            </label>
+            <label>
+              <span>本科专业</span>
+              <input id="candidateMajor" type="text" placeholder="例如：计算机科学与技术" />
+            </label>
+            <label>
+              <span>报考方向</span>
+              <input id="candidateTarget" type="text" placeholder="例如：计算机技术" />
+            </label>
+          </div>
+
+          <div class="control-grid">
+            <article class="timer-card">
+              <div class="timer-header">
+                <div>
+                  <p class="eyebrow">Timer</p>
+                  <h3>面试计时</h3>
+                </div>
+                <p id="timerStatus" class="timer-status">未开始</p>
+              </div>
+              <div id="timerDisplay" class="timer-display">00:00</div>
+              <p id="timerGuide" class="timer-guide">建议总时长控制在 15-20 分钟。</p>
+              <div class="timer-actions">
+                <button id="startTimerBtn" class="primary-btn">开始</button>
+                <button id="pauseTimerBtn" class="ghost-btn">暂停</button>
+                <button id="resetTimerBtn" class="ghost-btn">重置</button>
+              </div>
+            </article>
+
+            <article class="weights-card">
+              <div class="timer-header">
+                <div>
+                  <p class="eyebrow">Weights</p>
+                  <h3>阶段权重</h3>
+                </div>
+                <p id="weightHint" class="timer-status">建议合计 100</p>
+              </div>
+
+              <div class="weight-grid">
+                <label>
+                  <span>英语口语</span>
+                  <input id="weightEnglish" type="number" min="0" max="100" step="5" />
+                </label>
+                <label>
+                  <span>专业课</span>
+                  <input id="weightProfessional" type="number" min="0" max="100" step="5" />
+                </label>
+                <label>
+                  <span>毕设项目</span>
+                  <input id="weightProject" type="number" min="0" max="100" step="5" />
+                </label>
+                <label>
+                  <span>随机问答</span>
+                  <input id="weightRandom" type="number" min="0" max="100" step="5" />
+                </label>
+              </div>
+              <div class="weight-summary">
+                <p>权重合计：<strong id="weightTotal">100</strong></p>
+                <p>加权总分：<strong id="weightedScore">0.0 / 100</strong></p>
+              </div>
+            </article>
+          </div>
+
+          <article class="ai-config-card">
+            <div class="timer-header">
+              <div>
+                <p class="eyebrow">AI Config</p>
+                <h3>AI 点评接口配置</h3>
+              </div>
+              <p id="aiConfigStatus" class="timer-status">未配置</p>
+            </div>
+            <div class="ai-config-grid">
+              <label>
+                <span>Base URL</span>
+                <input id="aiBaseUrl" type="text" placeholder="例如：https://api.openai.com/v1" />
+              </label>
+              <label>
+                <span>Model</span>
+                <input id="aiModel" type="text" placeholder="例如：gpt-4o-mini" />
+              </label>
+              <label class="ai-config-wide">
+                <span>API Key</span>
+                <input id="aiApiKey" type="password" placeholder="输入后会保存在当前浏览器" />
+              </label>
+            </div>
+            <p class="ai-config-hint">点击题目里的“AI 整理问题”即可根据老师输入生成问题总结和解决方案。</p>
+          </article>
+
+          <div class="stats-row" id="statsRow"></div>
+        </section>
+
+        <section class="panel stage-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Interview Flow</p>
+              <h2>四个复试阶段</h2>
+            </div>
+            <p class="panel-note">英语 2 题、专业课 2 题、毕设项目提问、随机问答，均支持换题。</p>
+          </div>
+          <div id="stagesRoot" class="stages-root"></div>
+        </section>
+
+        <section class="panel report-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Auto Review</p>
+              <h2>自动生成点评报告</h2>
+            </div>
+            <p class="panel-note">
+              报告会按你的评分、问题标签和点评记录自动汇总，不依赖学生背景信息。
+            </p>
+          </div>
+
+          <div class="report-toolbar">
+            <button id="refreshReportBtn" class="secondary-btn">刷新报告</button>
+            <p>建议面试过程中边记录边刷新，结束后直接导出给学生。</p>
+          </div>
+          <textarea id="reportOutput" class="report-output" spellcheck="false"></textarea>
+        </section>
+      </main>
+    </div>
+
+    <pre id="printReportPreview" class="print-report"></pre>
+
+    <template id="stageTemplate">
+      <article class="stage-card">
+        <div class="stage-header">
+          <div>
+            <p class="stage-index"></p>
+            <h3></h3>
+            <p class="stage-description"></p>
+          </div>
+          <div class="stage-actions">
+            <button class="ghost-btn redraw-stage-btn">本阶段重抽</button>
+          </div>
+        </div>
+        <div class="questions-grid"></div>
+      </article>
+    </template>
+
+    <template id="questionTemplate">
+      <section class="question-card">
+        <div class="question-topline">
+          <span class="badge stage-badge"></span>
+          <span class="badge category-badge"></span>
+          <button class="text-btn speak-question-btn" type="button" hidden>朗读题目</button>
+          <button class="text-btn redraw-question-btn" type="button">换一题</button>
+        </div>
+        <h4 class="question-title"></h4>
+        <p class="question-subtitle"></p>
+        <details class="answer-box">
+          <summary>查看参考答案 / 作答框架</summary>
+          <div class="answer-content"></div>
+        </details>
+        <div class="question-meta">
+          <label>
+            <span>现场评分</span>
+            <input class="score-input" type="range" min="1" max="5" step="1" value="3" />
+            <strong class="score-value">3 / 5</strong>
+          </label>
+          <label>
+            <span>表现判断</span>
+            <select class="verdict-select">
+              <option value="稳">稳</option>
+              <option value="中规中矩">中规中矩</option>
+              <option value="危险">危险</option>
+            </select>
+          </label>
+        </div>
+        <div class="tag-box">
+          <p>常见问题标签</p>
+          <div class="issue-tags"></div>
+        </div>
+        <label>
+          <span>老师输入</span>
+          <div class="teacher-tools">
+            <button class="text-btn voice-input-btn" type="button">语音输入</button>
+            <span class="voice-status">可手动输入或语音录入</span>
+          </div>
+          <textarea class="teacher-input" rows="6" placeholder="把你想提醒学生的话直接打进去，例如：回答太散，定义没说清，TCP 和 UDP 区别只答了表面，建议先给定义再讲应用场景。"></textarea>
+        </label>
+        <div class="ai-review-box">
+          <div class="ai-review-header">
+            <p>AI 补全点评</p>
+            <button class="text-btn ai-enrich-btn" type="button">AI 整理问题</button>
+          </div>
+          <label>
+            <span>AI 生成问题</span>
+            <textarea class="ai-weaknesses" rows="3" readonly placeholder="根据你的输入自动归纳这道题的主要问题。"></textarea>
+          </label>
+          <label>
+            <span>AI 生成解决建议</span>
+            <textarea class="ai-suggestions" rows="3" readonly placeholder="根据你的输入自动生成更完整的解决建议。"></textarea>
+          </label>
+        </div>
+      </section>
+    </template>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
