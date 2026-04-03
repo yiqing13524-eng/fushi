@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>浙江师范大学计算机复试模拟台</title>
+    <title>复试资料与模拟面试平台</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,16 +16,18 @@
     <div class="dashboard-shell">
       <aside class="sidebar">
         <div class="sidebar-brand">
-          <p class="eyebrow">ZJNU Admin</p>
-          <h1>计算机复试后台</h1>
-          <p>统一面试、题库、用户和报告管理。</p>
+          <p class="eyebrow">Retest Commerce + Mock Interview</p>
+          <h1>复试资料平台</h1>
+          <p>多学校、多专业、多角色的一体化复试资料销售与模拟面试后台。</p>
         </div>
 
         <nav id="appNav" class="sidebar-nav">
           <button class="nav-link active" data-view="overviewView" type="button">系统总览</button>
+          <button class="nav-link" data-view="materialsView" type="button">资料中心</button>
+          <button class="nav-link" data-view="ordersView" type="button">订单中心</button>
           <button class="nav-link" data-view="interviewView" type="button">模拟面试</button>
-          <button class="nav-link" data-view="reportView" type="button">复试报告</button>
-          <button class="nav-link" data-view="aiConfigView" type="button">AI 配置</button>
+          <button class="nav-link" data-view="reportView" type="button">报告记录</button>
+          <button id="navCatalog" class="nav-link" data-view="catalogView" type="button" hidden>学校专业与商品</button>
           <button id="navQuestionBank" class="nav-link" data-view="questionBankView" type="button" hidden>题库管理</button>
           <button id="navUsers" class="nav-link" data-view="usersView" type="button" hidden>用户管理</button>
         </nav>
@@ -39,28 +41,34 @@
       <div class="workspace">
         <header class="workspace-header">
           <div>
-            <p class="eyebrow">Academic Interview Console</p>
+            <p class="eyebrow">Platform Workspace</p>
             <span id="workspaceModeBadge" class="workspace-mode-badge">总览模式</span>
             <h2 id="workspaceTitle">系统总览</h2>
-            <p id="workspaceSubtitle" class="workspace-subtitle">查看题库规模、账号状态和各分区快速入口。</p>
+            <p id="workspaceSubtitle" class="workspace-subtitle">查看角色归属、销售数据、资料状态和模拟面试入口。</p>
           </div>
           <div class="workspace-actions">
             <div class="action-group" data-action-view="overviewView">
+              <button class="secondary-btn" data-jump-view="materialsView" type="button">进入资料中心</button>
               <button class="secondary-btn" data-jump-view="interviewView" type="button">进入模拟面试</button>
-              <button class="secondary-btn" data-jump-view="reportView" type="button">查看复试报告</button>
+            </div>
+            <div class="action-group" data-action-view="materialsView" hidden>
+              <button id="refreshMaterialsBtn" class="secondary-btn" type="button">刷新资料</button>
+            </div>
+            <div class="action-group" data-action-view="ordersView" hidden>
+              <button id="refreshOrdersBtn" class="secondary-btn" type="button">刷新订单</button>
             </div>
             <div class="action-group" data-action-view="interviewView" hidden>
-              <button id="drawAllBtn" class="primary-btn">一键抽取本轮题目</button>
-              <button id="generateReportBtn" class="secondary-btn">生成复试报告</button>
+              <button id="drawAllBtn" class="primary-btn" type="button">一键抽取本轮题目</button>
+              <button id="generateReportBtn" class="secondary-btn" type="button">生成复试报告</button>
             </div>
             <div class="action-group" data-action-view="reportView" hidden>
-              <button id="refreshReportBtn" class="secondary-btn">刷新报告</button>
-              <button id="printReportBtn" class="secondary-btn">打印 / 导出 PDF</button>
-              <button id="copyReportBtn" class="ghost-btn">复制报告</button>
-              <button id="downloadReportBtn" class="ghost-btn">下载报告</button>
+              <button id="refreshReportBtn" class="secondary-btn" type="button">刷新报告</button>
+              <button id="saveMockInterviewBtn" class="secondary-btn" type="button">保存本次模拟</button>
+              <button id="copyReportBtn" class="ghost-btn" type="button">复制报告</button>
+              <button id="downloadReportBtn" class="ghost-btn" type="button">下载报告</button>
             </div>
-            <div class="action-group" data-action-view="aiConfigView" hidden>
-              <button class="secondary-btn" data-jump-view="interviewView" type="button">返回模拟面试</button>
+            <div class="action-group" data-action-view="catalogView" hidden>
+              <button id="refreshCatalogBtn" class="secondary-btn" type="button">刷新目录</button>
             </div>
             <div class="action-group" data-action-view="questionBankView" hidden>
               <button id="refreshQuestionsBtn" class="secondary-btn" type="button">刷新题库</button>
@@ -73,361 +81,421 @@
 
         <main class="workspace-main">
           <section id="overviewView" class="workspace-view">
-            <section class="module-banner module-banner-overview">
-              <div>
-                <p class="eyebrow">Overview Mode</p>
-                <h3>把题库规模、身份状态和操作入口集中到一个首页。</h3>
-                <p>这里更像后台驾驶舱，适合先检查系统状态，再决定进入模拟、报告还是管理区。</p>
+            <section class="panel overview-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Overview</p>
+                  <h2>平台总览</h2>
+                </div>
+                <p class="panel-note">这里聚合角色信息、目录规模、订单数据和快速入口。</p>
               </div>
-              <div class="module-banner-aside">
-                <span>题库总览</span>
-                <strong id="overviewTotalQuestionCount">0 题</strong>
-              </div>
+              <div id="statsRow" class="stats-row"></div>
             </section>
-            <div class="overview-grid">
-              <section class="panel overview-panel">
-                <div class="panel-heading">
-                  <div>
-                    <p class="eyebrow">Overview</p>
-                    <h2>后台总览</h2>
-                  </div>
-                  <p class="panel-note">默认首页聚合题库、身份、AI 配置和当前模拟状态。</p>
+            <section class="panel overview-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Quick Entry</p>
+                  <h2>快捷入口</h2>
                 </div>
-                <div id="statsRow" class="stats-row"></div>
-                <div id="overviewQuestionCards" class="overview-mini-grid"></div>
-              </section>
+                <p class="panel-note">不同角色在这里看到的快捷入口会自动变化。</p>
+              </div>
+              <div id="overviewQuickLinks" class="quick-entry-grid"></div>
+            </section>
+            <section class="panel overview-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Role Summary</p>
+                  <h2>角色说明</h2>
+                </div>
+                <p class="panel-note">帮助快速确认当前身份在平台内能做什么。</p>
+              </div>
+              <div id="overviewTips" class="tips-list"></div>
+            </section>
+          </section>
 
-              <section class="panel overview-panel">
-                <div class="panel-heading">
-                  <div>
-                    <p class="eyebrow">Quick Entry</p>
-                    <h2>快捷入口</h2>
-                  </div>
-                  <p class="panel-note">适合管理员快速切换到最常用的工作分区。</p>
+          <section id="materialsView" class="workspace-view" hidden>
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Materials</p>
+                  <h2>资料中心</h2>
                 </div>
-                <div class="quick-entry-grid">
-                  <button class="quick-entry-card" data-jump-view="interviewView" type="button">
-                    <strong>进入模拟面试</strong>
-                    <span>抽题、评分、AI 点评和现场记录</span>
-                  </button>
-                  <button class="quick-entry-card" data-jump-view="reportView" type="button">
-                    <strong>查看复试报告</strong>
-                    <span>独立查看、刷新、复制和导出报告</span>
-                  </button>
-                  <button id="questionBankQuickEntry" class="quick-entry-card" data-jump-view="questionBankView" type="button" hidden>
-                    <strong>管理题库</strong>
-                    <span>新增、编辑、搜索和删除题目</span>
-                  </button>
-                  <button id="userQuickEntry" class="quick-entry-card" data-jump-view="usersView" type="button" hidden>
-                    <strong>管理用户</strong>
-                    <span>新增账号、重置密码、调整角色</span>
-                  </button>
-                </div>
-              </section>
+                <p class="panel-note">学生查看预览和购买资料，代理维护本专业资料，管理员在目录页统一管理。</p>
+              </div>
+              <div id="studentMaterialPanel" class="content-section"></div>
+              <div id="managementMaterialPanel" class="content-section" hidden></div>
+            </section>
+          </section>
 
-              <section class="panel overview-panel">
-                <div class="panel-heading">
-                  <div>
-                    <p class="eyebrow">Stage Distribution</p>
-                    <h2>题库结构</h2>
-                  </div>
-                  <p class="panel-note">查看各阶段和各专业课模块的规模，确认题库覆盖是否均衡。</p>
+          <section id="ordersView" class="workspace-view" hidden>
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Orders</p>
+                  <h2>订单中心</h2>
                 </div>
-                <div id="overviewStageSummary" class="overview-stage-summary"></div>
-              </section>
-
-              <section class="panel overview-panel">
-                <div class="panel-heading">
-                  <div>
-                    <p class="eyebrow">Operating Tips</p>
-                    <h2>使用提示</h2>
-                  </div>
-                  <p class="panel-note">把管理员最常操作的事项聚合在首页，降低切换成本。</p>
-                </div>
-                <div id="overviewTips" class="tips-list"></div>
-              </section>
-            </div>
+                <p class="panel-note">学生查看付款进度，代理确认解锁，管理员查看全平台成交与状态。</p>
+              </div>
+              <div id="ordersSummary" class="stats-row"></div>
+              <div id="orderList" class="user-list top-gap"></div>
+            </section>
           </section>
 
           <section id="interviewView" class="workspace-view" hidden>
-            <section class="module-banner module-banner-interview">
-              <div>
-                <p class="eyebrow">Interview Mode</p>
-                <h3>这是现场模拟台，强调“抽题、计时、评分、追问、记录”一条线完成。</h3>
-                <p>进入这个模块后，右侧内容会更偏实时操作，不再展示后台管理类信息。</p>
+            <section id="interviewLockedPanel" class="panel access-gate-panel" hidden>
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Interview Access</p>
+                  <h2>购买资料后可继续模拟面试</h2>
+                </div>
+                <p class="panel-note">学生需先完成资料购买并支付，才可进入抽题、评分和报告功能。</p>
               </div>
-              <div class="module-banner-aside">
-                <span>本轮阶段</span>
-                <strong>英语 / 专业课 / 项目 / 随机问答</strong>
+              <div class="access-gate-actions">
+                <button class="primary-btn" data-jump-view="materialsView" type="button">去购买资料</button>
+                <button class="ghost-btn" data-jump-view="ordersView" type="button">查看订单状态</button>
               </div>
             </section>
-            <div class="interview-layout">
-              <section class="panel control-panel">
-                <div class="panel-heading">
-                  <div>
-                    <p class="eyebrow">Live Console</p>
-                    <h2>模拟控制台</h2>
+            <section class="panel control-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Live Console</p>
+                  <h2>模拟控制台</h2>
+                </div>
+                <p class="panel-note">集中处理考生信息、面试计时和阶段评分参数。</p>
+              </div>
+              <div class="compact-info-grid">
+                <label>
+                  <span>考生姓名</span>
+                  <input id="candidateName" type="text" placeholder="例如：张三" />
+                </label>
+                <label>
+                  <span>本科院校</span>
+                  <input id="candidateSchool" type="text" placeholder="例如：浙江某某学院" />
+                </label>
+                <label>
+                  <span>本科专业</span>
+                  <input id="candidateMajor" type="text" placeholder="例如：计算机科学与技术" />
+                </label>
+                <label>
+                  <span>报考方向</span>
+                  <input id="candidateTarget" type="text" placeholder="例如：计算机技术" />
+                </label>
+              </div>
+              <div class="control-grid">
+                <article class="timer-card">
+                  <div class="timer-header">
+                    <div>
+                      <p class="eyebrow">Timer</p>
+                      <h3>面试计时</h3>
+                    </div>
+                    <p id="timerStatus" class="timer-status">未开始</p>
                   </div>
-                  <p class="panel-note">集中处理考生信息、面试计时和阶段评分参数。</p>
-                </div>
-
-                <div class="compact-info-grid">
-                  <label>
-                    <span>考生姓名</span>
-                    <input id="candidateName" type="text" placeholder="例如：张三" />
-                  </label>
-                  <label>
-                    <span>本科院校</span>
-                    <input id="candidateSchool" type="text" placeholder="例如：浙江某某学院" />
-                  </label>
-                  <label>
-                    <span>本科专业</span>
-                    <input id="candidateMajor" type="text" placeholder="例如：计算机科学与技术" />
-                  </label>
-                  <label>
-                    <span>报考方向</span>
-                    <input id="candidateTarget" type="text" placeholder="例如：计算机技术" />
-                  </label>
-                </div>
-
-                <div class="control-grid">
-                  <article class="timer-card">
-                    <div class="timer-header">
-                      <div>
-                        <p class="eyebrow">Timer</p>
-                        <h3>面试计时</h3>
-                      </div>
-                      <p id="timerStatus" class="timer-status">未开始</p>
-                    </div>
-                    <div id="timerDisplay" class="timer-display">00:00</div>
-                    <p id="timerGuide" class="timer-guide">建议总时长控制在 15-20 分钟。</p>
-                    <div class="timer-actions">
-                      <button id="startTimerBtn" class="primary-btn">开始</button>
-                      <button id="pauseTimerBtn" class="ghost-btn">暂停</button>
-                      <button id="resetTimerBtn" class="ghost-btn">重置</button>
-                    </div>
-                  </article>
-
-                  <article class="weights-card">
-                    <div class="timer-header">
-                      <div>
-                        <p class="eyebrow">Weights</p>
-                        <h3>阶段权重</h3>
-                      </div>
-                      <p id="weightHint" class="timer-status">建议合计 100</p>
-                    </div>
-
-                    <div class="weight-grid">
-                      <label>
-                        <span>英语口语</span>
-                        <input id="weightEnglish" type="number" min="0" max="100" step="5" />
-                      </label>
-                      <label>
-                        <span>专业课</span>
-                        <input id="weightProfessional" type="number" min="0" max="100" step="5" />
-                      </label>
-                      <label>
-                        <span>毕设项目</span>
-                        <input id="weightProject" type="number" min="0" max="100" step="5" />
-                      </label>
-                      <label>
-                        <span>随机问答</span>
-                        <input id="weightRandom" type="number" min="0" max="100" step="5" />
-                      </label>
-                    </div>
-                    <div class="weight-summary">
-                      <p>权重合计：<strong id="weightTotal">100</strong></p>
-                      <p>加权总分：<strong id="weightedScore">0.0 / 100</strong></p>
-                    </div>
-                  </article>
-                </div>
-              </section>
-
-              <section class="panel stage-panel">
-                <div class="panel-heading">
-                  <div>
-                    <p class="eyebrow">Interview Flow</p>
-                    <h2>四个复试阶段</h2>
+                  <div id="timerDisplay" class="timer-display">00:00</div>
+                  <p id="timerGuide" class="timer-guide">建议总时长控制在 15-20 分钟。</p>
+                  <div class="timer-actions">
+                    <button id="startTimerBtn" class="primary-btn" type="button">开始</button>
+                    <button id="pauseTimerBtn" class="ghost-btn" type="button">暂停</button>
+                    <button id="resetTimerBtn" class="ghost-btn" type="button">重置</button>
                   </div>
-                  <p class="panel-note">英语 2 题、专业课 2 题、毕设项目提问、随机问答，均支持换题。</p>
+                </article>
+
+                <article class="weights-card">
+                  <div class="timer-header">
+                    <div>
+                      <p class="eyebrow">Weights</p>
+                      <h3>阶段权重</h3>
+                    </div>
+                    <p id="weightHint" class="timer-status">建议合计 100</p>
+                  </div>
+                  <div class="weight-grid">
+                    <label>
+                      <span>英语口语</span>
+                      <input id="weightEnglish" type="number" min="0" max="100" step="5" />
+                    </label>
+                    <label>
+                      <span>专业课</span>
+                      <input id="weightProfessional" type="number" min="0" max="100" step="5" />
+                    </label>
+                    <label>
+                      <span>毕设项目</span>
+                      <input id="weightProject" type="number" min="0" max="100" step="5" />
+                    </label>
+                    <label>
+                      <span>随机问答</span>
+                      <input id="weightRandom" type="number" min="0" max="100" step="5" />
+                    </label>
+                  </div>
+                  <div class="weight-summary">
+                    <p>权重合计：<strong id="weightTotal">100</strong></p>
+                    <p>加权总分：<strong id="weightedScore">0.0 / 100</strong></p>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section class="panel stage-panel top-gap">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Interview Flow</p>
+                  <h2>四个复试阶段</h2>
                 </div>
-                <div id="stagesRoot" class="stages-root"></div>
-              </section>
-            </div>
+                <p class="panel-note">英语 2 题、专业课 2 题、毕设项目提问、随机问答，均支持换题。</p>
+              </div>
+              <div id="stagesRoot" class="stages-root"></div>
+            </section>
           </section>
 
           <section id="reportView" class="workspace-view" hidden>
-            <section class="module-banner module-banner-report">
-              <div>
-                <p class="eyebrow">Report Mode</p>
-                <h3>这是结果页，只聚焦报告查看、刷新、复制和导出。</h3>
-                <p>不再混入抽题和管理操作，方便在面试后集中整理和输出结论。</p>
+            <section id="reportLockedPanel" class="panel access-gate-panel" hidden>
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Report Access</p>
+                  <h2>购买资料后可查看报告与保存记录</h2>
+                </div>
+                <p class="panel-note">学生端的模拟记录与复试报告会在完成购买后自动开放。</p>
               </div>
-              <div class="module-banner-aside">
-                <span>报告用途</span>
-                <strong>复盘 / 导出 / 发送</strong>
+              <div class="access-gate-actions">
+                <button class="primary-btn" data-jump-view="materialsView" type="button">去购买资料</button>
+                <button class="ghost-btn" data-jump-view="ordersView" type="button">查看订单状态</button>
               </div>
             </section>
             <section class="panel report-panel">
               <div class="panel-heading">
                 <div>
-                  <p class="eyebrow">Auto Review</p>
-                  <h2>自动生成点评报告</h2>
+                  <p class="eyebrow">Reports</p>
+                  <h2>复试报告与模拟记录</h2>
                 </div>
-                <p class="panel-note">独立查看、刷新和导出完整报告，避免在面试页面来回滚动。</p>
+                <p class="panel-note">这里可以查看当前报告、保存本次模拟，并回看自己的历史记录。</p>
               </div>
-
-              <div class="report-toolbar">
-                <button id="refreshReportInlineBtn" class="secondary-btn">刷新报告</button>
-                <p>建议面试过程中边记录边刷新，结束后直接导出给学生。</p>
+              <div class="ai-config-grid report-config-grid">
+                <label>
+                  <span>Base URL</span>
+                  <input id="aiBaseUrl" type="text" placeholder="例如：https://api.deepseek.com/v1" />
+                </label>
+                <label>
+                  <span>Model</span>
+                  <input id="aiModel" type="text" placeholder="例如：deepseek-chat" />
+                </label>
+                <label class="ai-config-wide">
+                  <span>API Key</span>
+                  <input id="aiApiKey" type="password" placeholder="输入后会保存在当前浏览器" />
+                </label>
               </div>
+              <p id="aiConfigStatus" class="timer-status top-gap">未配置</p>
               <textarea id="reportOutput" class="report-output" spellcheck="false"></textarea>
+              <div class="panel-heading top-gap">
+                <div>
+                  <p class="eyebrow">History</p>
+                  <h2>已保存模拟记录</h2>
+                </div>
+                <p class="panel-note">学生默认只看自己的记录，管理员也可以用它做现场留档。</p>
+              </div>
+              <div id="savedInterviewList" class="user-list"></div>
             </section>
           </section>
 
-          <section id="aiConfigView" class="workspace-view" hidden>
-            <section class="module-banner module-banner-ai">
-              <div>
-                <p class="eyebrow">AI Config Mode</p>
-                <h3>这是系统配置页，专门管理 AI 调用，不和面试流程混排。</h3>
-                <p>这里更像设置中心，重点是接口参数、可用状态和模型接入，而不是题目内容。</p>
-              </div>
-              <div class="module-banner-aside">
-                <span>当前用途</span>
-                <strong>问题整理 / 建议生成</strong>
-              </div>
-            </section>
-            <section class="panel">
+          <section id="catalogView" class="workspace-view" hidden>
+            <section class="panel admin-panel">
               <div class="panel-heading">
                 <div>
-                  <p class="eyebrow">AI Config</p>
-                  <h2>AI 点评接口配置</h2>
+                  <p class="eyebrow">Catalog Admin</p>
+                  <h2>学校、专业与资料商品管理</h2>
                 </div>
-                <p class="panel-note">这里单独管理 AI 调用参数，避免和面试过程混在一起。</p>
+                <p class="panel-note">管理员在这里统一管理学校目录、专业代码和资料商品。</p>
+              </div>
+              <div class="admin-grid">
+                <form id="schoolForm" class="admin-card">
+                  <h3>新增学校</h3>
+                  <label>
+                    <span>学校名称</span>
+                    <input id="schoolNameInput" type="text" placeholder="例如：浙江师范大学" />
+                  </label>
+                  <label>
+                    <span>学校简称</span>
+                    <input id="schoolShortNameInput" type="text" placeholder="例如：浙师大" />
+                  </label>
+                  <button class="primary-btn" type="submit">保存学校</button>
+                  <p id="schoolFormMessage" class="login-message"></p>
+                </form>
+
+                <form id="majorForm" class="admin-card">
+                  <h3>新增专业</h3>
+                  <label>
+                    <span>所属学校</span>
+                    <select id="majorSchoolSelect"></select>
+                  </label>
+                  <label>
+                    <span>专业名称</span>
+                    <input id="majorNameInput" type="text" placeholder="例如：计算机技术" />
+                  </label>
+                  <label>
+                    <span>专业代码</span>
+                    <input id="majorCodeInput" type="text" placeholder="例如：085404" />
+                  </label>
+                  <button class="primary-btn" type="submit">保存专业</button>
+                  <p id="majorFormMessage" class="login-message"></p>
+                </form>
+
+                <form id="productForm" class="admin-card">
+                  <div class="admin-list-header">
+                    <h3 id="productFormTitle">新增资料商品</h3>
+                    <button id="cancelProductEditBtn" class="ghost-btn" type="button" hidden>取消编辑</button>
+                  </div>
+                  <label>
+                    <span>选择已有商品</span>
+                    <select id="productEditSelect">
+                      <option value="">新增资料商品</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>学校</span>
+                    <select id="productSchoolSelect"></select>
+                  </label>
+                  <label>
+                    <span>专业</span>
+                    <select id="productMajorSelect"></select>
+                  </label>
+                  <label>
+                    <span>资料标题</span>
+                    <input id="productTitleInput" type="text" placeholder="例如：浙师大计算机技术复试资料包" />
+                  </label>
+                  <label>
+                    <span>一句话短说明</span>
+                    <input id="productSubtitleInput" type="text" placeholder="例如：适合考前 48 小时快速梳理复试框架" />
+                  </label>
+                  <label>
+                    <span>价格</span>
+                    <input id="productPriceInput" type="number" min="0" step="1" />
+                  </label>
+                  <label>
+                    <span>状态</span>
+                    <select id="productStatusInput">
+                      <option value="draft">草稿</option>
+                      <option value="pending_review">待审核</option>
+                      <option value="approved">已通过</option>
+                      <option value="rejected">已驳回</option>
+                      <option value="archived">已归档</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>资料介绍</span>
+                    <textarea id="productDescriptionInput" rows="4" placeholder="输入资料介绍"></textarea>
+                  </label>
+                  <label>
+                    <span>核心卖点</span>
+                    <textarea id="productSellingPointsInput" rows="4" placeholder="每行一条"></textarea>
+                  </label>
+                  <label>
+                    <span>适合人群</span>
+                    <textarea id="productTargetStudentsInput" rows="4" placeholder="描述适合哪些学生"></textarea>
+                  </label>
+                  <label>
+                    <span>资料目录</span>
+                    <textarea id="productMaterialOutlineInput" rows="4" placeholder="每行一条"></textarea>
+                  </label>
+                  <label>
+                    <span>服务说明</span>
+                    <textarea id="productServiceNotesInput" rows="4" placeholder="每行一条"></textarea>
+                  </label>
+                  <label>
+                    <span>常见问题</span>
+                    <textarea id="productFaqItemsInput" rows="5" placeholder="每行一个，格式：问题 | 答案"></textarea>
+                  </label>
+                  <button class="primary-btn" type="submit">保存资料商品</button>
+                  <p id="productFormMessage" class="login-message"></p>
+                </form>
               </div>
 
-              <article class="ai-config-card">
-                <div class="timer-header">
-                  <div>
-                    <p class="eyebrow">Model Access</p>
-                    <h3>接口参数</h3>
+              <div class="admin-grid top-gap">
+                <form id="productAssetForm" class="admin-card">
+                  <h3>上传商品图片</h3>
+                  <label>
+                    <span>所属资料包</span>
+                    <select id="productAssetProductSelect"></select>
+                  </label>
+                  <label>
+                    <span>图片标题</span>
+                    <input id="productAssetTitle" type="text" placeholder="例如：复试资料预览图" />
+                  </label>
+                  <label>
+                    <span>图片类型</span>
+                    <select id="productAssetType">
+                      <option value="preview">预览图</option>
+                      <option value="paid">已购可见图</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>上传图片</span>
+                    <input id="productAssetFile" type="file" accept="image/*" />
+                  </label>
+                  <button class="primary-btn" type="submit">上传图片</button>
+                  <p id="productAssetMessage" class="login-message"></p>
+                </form>
+
+                <div class="admin-card">
+                  <div class="admin-list-header">
+                    <h3>目录预览</h3>
                   </div>
-                  <p id="aiConfigStatus" class="timer-status">未配置</p>
+                  <div id="catalogSummaryList" class="question-admin-list"></div>
                 </div>
-                <div class="ai-config-grid">
-                  <label>
-                    <span>Base URL</span>
-                    <input id="aiBaseUrl" type="text" placeholder="例如：https://api.deepseek.com/v1" />
-                  </label>
-                  <label>
-                    <span>Model</span>
-                    <input id="aiModel" type="text" placeholder="例如：deepseek-chat" />
-                  </label>
-                  <label class="ai-config-wide">
-                    <span>API Key</span>
-                    <input id="aiApiKey" type="password" placeholder="输入后会保存在当前浏览器" />
-                  </label>
-                </div>
-                <p class="ai-config-hint">AI 点评会根据老师输入重新整理问题，并输出更清晰的解决方案。</p>
-              </article>
+              </div>
             </section>
           </section>
 
           <section id="questionBankView" class="workspace-view" hidden>
-            <section class="module-banner module-banner-bank">
-              <div>
-                <p class="eyebrow">Question Bank Mode</p>
-                <h3>这是题库后台，强调内容维护、筛选和结构控制。</h3>
-                <p>和模拟面试不同，这里不关心现场评分，而是专注题目的增删改查与题库规模管理。</p>
-              </div>
-              <div class="module-banner-aside">
-                <span>专业课题量</span>
-                <strong id="bankProfessionalCount">0 题</strong>
-              </div>
-            </section>
-            <section id="questionAdminPanel" class="panel admin-panel" hidden>
+            <section class="panel admin-panel">
               <div class="panel-heading">
                 <div>
                   <p class="eyebrow">Question Bank</p>
                   <h2>题库管理</h2>
                 </div>
-                <p class="panel-note">管理员可以直接新增、编辑、删除题目，并按阶段和关键词筛选。</p>
+                <p class="panel-note">按学校和专业维护独立题库，列表卡片展示，查看和编辑统一走弹窗。</p>
               </div>
-              <div class="question-admin-grid">
-                <form id="questionForm" class="admin-card">
-                  <div class="admin-list-header">
-                    <h3 id="questionFormTitle">新增题目</h3>
-                    <button id="cancelQuestionEditBtn" class="ghost-btn" type="button" hidden>取消编辑</button>
+              <div class="admin-card">
+                <div class="admin-list-header">
+                  <h3>题库筛选与导入</h3>
+                  <div class="manage-product-actions">
+                    <button id="openQuestionCreateBtn" class="primary-btn" type="button">新增题目</button>
+                    <button id="openQuestionImportBtn" class="ghost-btn" type="button">导入题库</button>
                   </div>
-                  <label>
-                    <span>所属阶段</span>
-                    <select id="questionStage"></select>
-                  </label>
-                  <label>
-                    <span>分类</span>
-                    <input id="questionCategory" type="text" placeholder="例如：操作系统 / 自我介绍" />
-                  </label>
-                  <label>
-                    <span>题目</span>
-                    <textarea id="questionText" rows="3" placeholder="输入题目正文"></textarea>
-                  </label>
-                  <label>
-                    <span>题目说明</span>
-                    <textarea id="questionSubtitle" rows="3" placeholder="输入题目说明或追问提示"></textarea>
-                  </label>
-                  <label>
-                    <span>参考答案 / 作答框架</span>
-                    <textarea id="questionAnswer" rows="6" placeholder="输入参考答案或作答框架"></textarea>
-                  </label>
-                  <button id="saveQuestionBtn" class="primary-btn" type="submit">保存题目</button>
-                  <p id="questionFormMessage" class="login-message"></p>
-                </form>
-
-                <div class="admin-card">
-                  <div class="admin-list-header">
-                    <h3>已有题目</h3>
-                  </div>
-                  <div class="filter-toolbar">
-                    <label>
-                      <span>阶段筛选</span>
-                      <select id="questionFilterStage"></select>
-                    </label>
-                    <label>
-                      <span>关键词</span>
-                      <input id="questionKeyword" type="text" placeholder="搜索题目或分类" />
-                    </label>
-                  </div>
-                  <div id="questionList" class="question-admin-list"></div>
                 </div>
+                <div class="filter-toolbar">
+                  <label id="questionSchoolFilterField">
+                    <span>学校筛选</span>
+                    <select id="questionFilterSchool"></select>
+                  </label>
+                  <label id="questionMajorFilterField">
+                    <span>专业筛选</span>
+                    <select id="questionFilterMajor"></select>
+                  </label>
+                  <label>
+                    <span>阶段筛选</span>
+                    <select id="questionFilterStage"></select>
+                  </label>
+                  <label>
+                    <span>关键词</span>
+                    <input id="questionKeyword" type="text" placeholder="搜索题目或分类" />
+                  </label>
+                </div>
+                <div id="questionList" class="question-admin-list"></div>
               </div>
             </section>
           </section>
 
           <section id="usersView" class="workspace-view" hidden>
-            <section class="module-banner module-banner-users">
-              <div>
-                <p class="eyebrow">User Admin Mode</p>
-                <h3>这是账号后台，专门处理权限、密码和角色分工。</h3>
-                <p>这里的逻辑重点是账号边界和权限控制，和题库内容、面试流程完全区分。</p>
-              </div>
-              <div class="module-banner-aside">
-                <span>管理原则</span>
-                <strong>只允许管理员创建用户</strong>
-              </div>
-            </section>
-            <section id="adminPanel" class="panel admin-panel" hidden>
+            <section class="panel admin-panel">
               <div class="panel-heading">
                 <div>
-                  <p class="eyebrow">Admin</p>
+                  <p class="eyebrow">Users</p>
                   <h2>用户管理</h2>
                 </div>
-                <p class="panel-note">只有管理员能新增账号和重置其他用户密码。普通用户没有这一块权限。</p>
+                <p class="panel-note">管理员按学校专业查看代理和学生；代理只能查看自己专业下学生的账号与姓名。</p>
               </div>
               <div class="admin-grid">
                 <form id="createUserForm" class="admin-card">
                   <h3>新增用户</h3>
                   <label>
-                    <span>用户名</span>
+                    <span>账号</span>
                     <input id="newUsername" type="text" placeholder="例如：teacher01" />
                   </label>
                   <label>
@@ -435,11 +503,28 @@
                     <input id="newPassword" type="password" placeholder="请输入初始密码" />
                   </label>
                   <label>
+                    <span>姓名</span>
+                    <input id="newFullName" type="text" placeholder="例如：张老师" />
+                  </label>
+                  <label>
+                    <span>手机号</span>
+                    <input id="newPhone" type="text" placeholder="请输入手机号" />
+                  </label>
+                  <label>
                     <span>角色</span>
                     <select id="newRole">
-                      <option value="user">普通用户</option>
+                      <option value="student">学生</option>
+                      <option value="agent">学校代理人</option>
                       <option value="admin">管理员</option>
                     </select>
+                  </label>
+                  <label>
+                    <span>所属学校</span>
+                    <select id="newUserSchool"></select>
+                  </label>
+                  <label>
+                    <span>所属专业</span>
+                    <select id="newUserMajor"></select>
                   </label>
                   <button id="createUserBtn" class="primary-btn" type="submit">创建用户</button>
                   <p id="createUserMessage" class="login-message"></p>
@@ -448,6 +533,34 @@
                 <div class="admin-card">
                   <div class="admin-list-header">
                     <h3>已有用户</h3>
+                  </div>
+                  <div class="filter-toolbar">
+                    <label id="userSchoolFilterField">
+                      <span>学校筛选</span>
+                      <select id="userFilterSchool"></select>
+                    </label>
+                    <label id="userMajorFilterField">
+                      <span>专业筛选</span>
+                      <select id="userFilterMajor"></select>
+                    </label>
+                    <label id="userRoleFilterField">
+                      <span>角色筛选</span>
+                      <select id="userFilterRole">
+                        <option value="">全部角色</option>
+                        <option value="student">学生</option>
+                        <option value="agent">学校代理人</option>
+                        <option value="admin">管理员</option>
+                      </select>
+                    </label>
+                    <label id="userStatusFilterField">
+                      <span>状态筛选</span>
+                      <select id="userFilterStatus">
+                        <option value="">全部状态</option>
+                        <option value="active">正常</option>
+                        <option value="pending_review">待审核</option>
+                        <option value="disabled">停用</option>
+                      </select>
+                    </label>
                   </div>
                   <div id="userList" class="user-list"></div>
                 </div>
@@ -469,7 +582,7 @@
             <p class="stage-description"></p>
           </div>
           <div class="stage-actions">
-            <button class="ghost-btn redraw-stage-btn">本阶段重抽</button>
+            <button class="ghost-btn redraw-stage-btn" type="button">本阶段重抽</button>
           </div>
         </div>
         <div class="questions-grid"></div>
@@ -533,6 +646,302 @@
         </div>
       </section>
     </template>
+
+    <div id="paymentModal" class="payment-modal" hidden>
+      <div class="payment-backdrop" data-close-payment="true"></div>
+      <section class="payment-dialog" aria-labelledby="paymentModalTitle" aria-modal="true" role="dialog">
+        <div class="payment-dialog-head">
+          <div>
+            <p class="eyebrow">WeChat Native Pay</p>
+            <h3 id="paymentModalTitle">微信扫码支付</h3>
+          </div>
+          <button id="closePaymentModalBtn" class="ghost-btn" type="button">关闭</button>
+        </div>
+        <div class="payment-dialog-body">
+          <div class="payment-qr-card">
+            <img id="paymentQrImage" alt="微信支付二维码" />
+          </div>
+          <div class="payment-detail-list">
+            <p id="paymentOrderLabel" class="user-meta"></p>
+            <p id="paymentAmountLabel" class="user-meta"></p>
+            <p id="paymentExpireLabel" class="user-meta"></p>
+            <p id="paymentStatusLabel" class="payment-status-label">等待扫码</p>
+            <p id="paymentHintLabel" class="user-meta">请使用微信扫描二维码完成付款，支付成功后页面会自动更新。</p>
+          </div>
+        </div>
+        <div class="payment-dialog-actions">
+          <button id="refreshPaymentStatusBtn" class="secondary-btn" type="button">手动刷新支付状态</button>
+          <button id="copyPaymentCodeBtn" class="ghost-btn" type="button">复制支付链接</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="materialPreviewModal" class="payment-modal" hidden>
+      <div class="payment-backdrop" data-close-preview="true"></div>
+      <section class="payment-dialog manage-dialog" aria-labelledby="materialPreviewTitle" aria-modal="true" role="dialog">
+        <div class="payment-dialog-head">
+          <div>
+            <p class="eyebrow">Product Preview</p>
+            <h3 id="materialPreviewTitle">商品预览</h3>
+          </div>
+          <button id="closeMaterialPreviewBtn" class="ghost-btn" type="button">关闭</button>
+        </div>
+        <div id="materialPreviewContent" class="manage-modal-content"></div>
+      </section>
+    </div>
+
+    <div id="productManageModal" class="payment-modal" hidden>
+      <div class="payment-backdrop" data-close-manage-product="true"></div>
+      <section class="payment-dialog manage-dialog" aria-labelledby="productManageTitle" aria-modal="true" role="dialog">
+        <div class="payment-dialog-head">
+          <div>
+            <p class="eyebrow">Product Editor</p>
+            <h3 id="productManageTitle">编辑资料商品</h3>
+          </div>
+          <button id="closeProductManageBtn" class="ghost-btn" type="button">关闭</button>
+        </div>
+        <form id="productManageForm" class="manage-form-grid">
+          <input id="manageProductId" type="hidden" />
+          <div id="manageProductMetaInfo" class="manage-product-meta-panel"></div>
+          <div id="manageSchoolMajorFields" class="editor-inline-grid">
+            <label>
+              <span>学校</span>
+              <select id="manageProductSchool"></select>
+            </label>
+            <label>
+              <span>专业</span>
+              <select id="manageProductMajor"></select>
+            </label>
+          </div>
+          <label>
+            <span>资料标题</span>
+            <input id="manageProductTitle" type="text" placeholder="资料包标题" />
+          </label>
+          <label id="manageProductSubtitleField">
+            <span>一句话短说明</span>
+            <input id="manageProductSubtitle" type="text" placeholder="例如：考前冲刺快速梳理框架" />
+          </label>
+          <div class="editor-inline-grid">
+            <label id="manageProductPriceField">
+              <span>价格</span>
+              <input id="manageProductPrice" type="number" min="0" step="1" />
+            </label>
+            <label id="manageWechatEnabledField">
+              <span>微信支付</span>
+              <select id="manageWechatEnabled">
+                <option value="1">开启</option>
+                <option value="0">关闭</option>
+              </select>
+            </label>
+          </div>
+          <div id="manageAdminOnlyMetaFields" class="editor-inline-grid">
+            <label id="manageProductStatusField">
+              <span>发布状态</span>
+              <select id="manageProductStatus">
+                <option value="draft">草稿</option>
+                <option value="pending_review">待审核</option>
+                <option value="approved">已通过</option>
+                <option value="rejected">已驳回</option>
+                <option value="archived">已归档</option>
+              </select>
+            </label>
+          </div>
+          <label id="manageProductDescriptionField">
+            <span>商品简介</span>
+            <textarea id="manageProductDescription" rows="4" placeholder="输入资料包整体介绍"></textarea>
+          </label>
+          <label id="manageSellingPointsField">
+            <span>核心卖点</span>
+            <textarea id="manageSellingPoints" rows="4" placeholder="每行一条"></textarea>
+          </label>
+          <label id="manageTargetStudentsField">
+            <span>适合人群</span>
+            <textarea id="manageTargetStudents" rows="3" placeholder="描述适合哪些学生"></textarea>
+          </label>
+          <label id="manageMaterialOutlineField">
+            <span>资料目录</span>
+            <textarea id="manageMaterialOutline" rows="4" placeholder="每行一条"></textarea>
+          </label>
+          <label id="manageServiceNotesField">
+            <span>服务说明</span>
+            <textarea id="manageServiceNotes" rows="4" placeholder="每行一条"></textarea>
+          </label>
+          <label id="manageFaqItemsField">
+            <span>常见问题</span>
+            <textarea id="manageFaqItems" rows="4" placeholder="每行一个，格式：问题 | 答案"></textarea>
+          </label>
+          <label id="manageReviewCommentField">
+            <span>审核备注</span>
+            <textarea id="manageReviewComment" rows="3" placeholder="管理员可填写驳回原因或审核说明"></textarea>
+          </label>
+          <div class="payment-dialog-actions">
+            <p id="productManageMessage" class="login-message"></p>
+            <div class="manage-product-submit-actions">
+              <button id="openAssetManageFromProductBtn" class="ghost-btn" type="button" hidden>管理图片</button>
+              <button id="deleteProductBtn" class="ghost-btn" type="button" hidden>删除资料</button>
+              <button id="archiveProductBtn" class="ghost-btn" type="button" hidden>归档资料</button>
+              <button id="submitProductReviewBtn" class="secondary-btn" type="button" hidden>提交审核</button>
+              <button id="rejectProductBtn" class="ghost-btn" type="button" hidden>驳回资料</button>
+              <button id="approveProductBtn" class="secondary-btn" type="button" hidden>审批通过</button>
+              <button id="saveProductBtn" class="primary-btn" type="submit">保存商品</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div id="assetManageModal" class="payment-modal" hidden>
+      <div class="payment-backdrop" data-close-manage-asset="true"></div>
+      <section class="payment-dialog manage-dialog" aria-labelledby="assetManageTitle" aria-modal="true" role="dialog">
+        <div class="payment-dialog-head">
+          <div>
+            <p class="eyebrow">Asset Manager</p>
+            <h3 id="assetManageTitle">管理商品图片</h3>
+          </div>
+          <button id="closeAssetManageBtn" class="ghost-btn" type="button">关闭</button>
+        </div>
+        <form id="assetManageForm" class="manage-form-grid">
+          <input id="manageAssetProductId" type="hidden" />
+          <div class="editor-inline-grid">
+            <label>
+              <span>图片标题</span>
+              <input id="manageAssetTitle" type="text" placeholder="例如：复试资料预览图" />
+            </label>
+            <label>
+              <span>图片类型</span>
+              <select id="manageAssetType">
+                <option value="preview">预览图</option>
+                <option value="paid">已购可见图</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            <span>上传图片</span>
+            <input id="manageAssetFile" type="file" accept="image/*" />
+          </label>
+          <div class="payment-dialog-actions">
+            <p id="assetManageMessage" class="login-message"></p>
+            <button class="secondary-btn" type="submit">上传图片</button>
+          </div>
+        </form>
+        <div id="manageAssetList" class="asset-admin-list top-gap"></div>
+      </section>
+    </div>
+
+    <div id="overviewDetailModal" class="payment-modal" hidden>
+      <div class="payment-backdrop" data-close-overview-detail="true"></div>
+      <section class="payment-dialog manage-dialog" aria-labelledby="overviewDetailTitle" aria-modal="true" role="dialog">
+        <div class="payment-dialog-head">
+          <div>
+            <p class="eyebrow">Overview Detail</p>
+            <h3 id="overviewDetailTitle">卡片详情</h3>
+          </div>
+          <button id="closeOverviewDetailBtn" class="ghost-btn" type="button">关闭</button>
+        </div>
+        <div id="overviewDetailContent" class="manage-modal-content"></div>
+      </section>
+    </div>
+
+    <div id="questionManageModal" class="payment-modal" hidden>
+      <div class="payment-backdrop" data-close-question-manage="true"></div>
+      <section class="payment-dialog manage-dialog" aria-labelledby="questionManageTitle" aria-modal="true" role="dialog">
+        <div class="payment-dialog-head">
+          <div>
+            <p class="eyebrow">Question Editor</p>
+            <h3 id="questionManageTitle">新增题目</h3>
+          </div>
+          <button id="closeQuestionManageBtn" class="ghost-btn" type="button">关闭</button>
+        </div>
+        <form id="questionForm" class="manage-form-grid">
+          <input id="questionEditingId" type="hidden" />
+          <div class="editor-inline-grid">
+            <label id="questionSchoolField">
+              <span>所属学校</span>
+              <select id="questionSchool"></select>
+            </label>
+            <label id="questionMajorField">
+              <span>所属专业</span>
+              <select id="questionMajor"></select>
+            </label>
+          </div>
+          <label>
+            <span>所属阶段</span>
+            <select id="questionStage"></select>
+          </label>
+          <label>
+            <span>分类</span>
+            <input id="questionCategory" type="text" placeholder="例如：操作系统 / 自我介绍" />
+          </label>
+          <label>
+            <span>题目</span>
+            <textarea id="questionText" rows="3" placeholder="输入题目正文"></textarea>
+          </label>
+          <label>
+            <span>题目说明</span>
+            <textarea id="questionSubtitle" rows="3" placeholder="输入题目说明或追问提示"></textarea>
+          </label>
+          <label>
+            <span>参考答案 / 作答框架</span>
+            <textarea id="questionAnswer" rows="6" placeholder="输入参考答案或作答框架"></textarea>
+          </label>
+          <div class="payment-dialog-actions">
+            <p id="questionFormMessage" class="login-message"></p>
+            <div class="manage-product-submit-actions">
+              <button id="cancelQuestionEditBtn" class="ghost-btn" type="button" hidden>取消编辑</button>
+              <button id="saveQuestionBtn" class="primary-btn" type="submit">保存题目</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div id="questionImportModal" class="payment-modal" hidden>
+      <div class="payment-backdrop" data-close-question-import="true"></div>
+      <section class="payment-dialog manage-dialog" aria-labelledby="questionImportTitle" aria-modal="true" role="dialog">
+        <div class="payment-dialog-head">
+          <div>
+            <p class="eyebrow">Question Import</p>
+            <h3 id="questionImportTitle">导入题库</h3>
+          </div>
+          <button id="closeQuestionImportBtn" class="ghost-btn" type="button">关闭</button>
+        </div>
+        <form id="questionImportForm" class="manage-form-grid">
+          <div class="editor-inline-grid">
+            <label id="questionImportSchoolField">
+              <span>所属学校</span>
+              <select id="questionImportSchool"></select>
+            </label>
+            <label id="questionImportMajorField">
+              <span>所属专业</span>
+              <select id="questionImportMajor"></select>
+            </label>
+          </div>
+          <label>
+            <span>所属阶段</span>
+            <select id="questionImportStage"></select>
+          </label>
+          <label>
+            <span>上传题库文档</span>
+            <input id="questionImportFile" type="file" accept=".txt,.md,.json,.doc,.docx,.pdf" />
+          </label>
+          <label>
+            <span>或直接粘贴题库文本</span>
+            <textarea id="questionImportText" rows="8" placeholder="支持 JSON 数组，或按段落粘贴题目内容。"></textarea>
+          </label>
+          <label>
+            <span>AI 清洗</span>
+            <select id="questionImportAiMode">
+              <option value="off">本次不使用 AI</option>
+              <option value="on">尝试 AI 清洗后导入</option>
+            </select>
+          </label>
+          <div class="payment-dialog-actions">
+            <p id="questionImportMessage" class="login-message"></p>
+            <button class="primary-btn" type="submit">开始导入</button>
+          </div>
+        </form>
+      </section>
+    </div>
 
     <script src="./app.js"></script>
   </body>

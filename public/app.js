@@ -1,28 +1,29 @@
 const STORAGE_KEY = "zjnu-retest-simulator";
+const TOKEN_KEY = "zjnu-retest-token";
+const USER_KEY = "zjnu-retest-user";
+const VIEW_KEY = "zjnu-retest-view";
 const TIMER_INTERVAL_MS = 1000;
+const LIVE_REFRESH_INTERVAL_MS = 15000;
+const TARGET_DURATION_MIN_MS = 15 * 60 * 1000;
+const TARGET_DURATION_MAX_MS = 20 * 60 * 1000;
 const DEFAULT_WEIGHTS = {
   english: 20,
   professional: 30,
   project: 25,
   random: 25,
 };
-const TARGET_DURATION_MIN_MS = 15 * 60 * 1000;
-const TARGET_DURATION_MAX_MS = 20 * 60 * 1000;
 const DEFAULT_AI_CONFIG = {
   baseUrl: "",
   apiKey: "",
   model: "",
 };
-const TOKEN_KEY = "zjnu-retest-token";
-const USER_KEY = "zjnu-retest-user";
-const VIEW_KEY = "zjnu-retest-view";
 
 const stageConfigs = [
   {
     id: "english",
     index: "Stage 01",
     title: "英语口语两道问题",
-    description: "以自我介绍、学业规划、性格与压力应对为主，重点看表达完整度、语法与临场状态。",
+    description: "英语口语题，重点看表达完整度、语法和临场状态。",
     count: 2,
     issueTags: ["发音不稳", "语法错误", "词汇单一", "逻辑跳跃", "回答太短", "模板感强"],
   },
@@ -30,7 +31,7 @@ const stageConfigs = [
     id: "professional",
     index: "Stage 02",
     title: "专业课问答两道问题",
-    description: "从操作系统、数据结构、数据库、网络等高频考点中随机抽题，考查定义、原理、对比和举例能力。",
+    description: "专业课定义、原理和对比题，重点看理解深度与追问承接。",
     count: 2,
     issueTags: ["定义模糊", "原理不清", "对比不准", "举例不足", "术语错误", "追问失守"],
   },
@@ -38,7 +39,7 @@ const stageConfigs = [
     id: "project",
     index: "Stage 03",
     title: "毕设项目提问",
-    description: "围绕毕设或核心项目的目标、技术选型、性能指标、个人贡献和复盘展开，可继续延伸追问。",
+    description: "围绕项目目标、技术选型、个人贡献和结果复盘展开。",
     count: 2,
     issueTags: ["项目目标不清", "技术选型弱", "个人贡献模糊", "细节说不深", "性能指标缺失", "复盘不足"],
   },
@@ -46,621 +47,17 @@ const stageConfigs = [
     id: "random",
     index: "Stage 04",
     title: "随机问答",
-    description: "覆盖 AI 热点、本科项目、竞赛经历、科研兴趣和抗压表现，重点看思考深度与表达组织能力。",
+    description: "覆盖 AI 热点、本科经历、科研兴趣和综合素质。",
     count: 2,
     issueTags: ["热点储备浅", "观点空泛", "经历叙述散", "缺少反思", "延展不足", "应变较弱"],
   },
 ];
 
 const questionBanks = {
-  english: [
-    {
-      id: "e1",
-      category: "自我介绍",
-      question: "Please introduce yourself in one minute.",
-      subtitle: "请做一个一分钟英文自我介绍。",
-      answer:
-        "建议结构：1）姓名、本科院校、专业；2）核心课程或研究兴趣；3）一段项目/比赛经历；4）为什么报考浙江师范大学。\n示例思路：Good morning, professors. My name is ... I am majoring in Computer Science at ... During my undergraduate study, I built a solid foundation in data structures, operating systems and computer networks. I have participated in ... project, where I was mainly responsible for .... I want to pursue graduate study at Zhejiang Normal University because I hope to strengthen my engineering ability and research vision in .... Thank you.",
-    },
-    {
-      id: "e11",
-      category: "自我介绍",
-      question: "Can you give us a brief self-introduction?",
-      subtitle: "你能做一个简短的自我介绍吗？",
-      answer:
-        "这是文档里的同义高频题，回答可更简洁。建议控制在 40 到 60 秒：姓名、本科信息、两门核心课程或一个项目经历、报考动机。重点是语速稳定、句子简单、不要临场拼复杂从句。",
-    },
-    {
-      id: "e2",
-      category: "个人认知",
-      question: "What kind of person do you think you are?",
-      subtitle: "你认为自己是一个什么样的人？",
-      answer:
-        "高分回答不要空喊形容词，建议选 2 个特质并配例子。可用结构：I think I am a disciplined and curious person. When I meet a new problem, I like to break it down and verify it with experiments. For example, in my undergraduate project, ... 结尾回到研究生阶段：These qualities will help me keep learning and doing research steadily.",
-    },
-    {
-      id: "e3",
-      category: "优缺点",
-      question: "What are your strengths and weaknesses?",
-      subtitle: "你的优点和缺点是什么？",
-      answer:
-        "推荐答法：优点 1 个配证据，缺点 1 个配改进动作。示例：My strength is persistence. Once I set a goal, I keep improving step by step. For instance, ... As for weakness, I used to feel nervous when speaking in public, but I have been improving it by practicing presentations and mock interviews. 重点是缺点不要致命，且必须说明正在改。",
-    },
-    {
-      id: "e4",
-      category: "专业动机",
-      question: "Why did you choose this major?",
-      subtitle: "你为什么选择这个专业？",
-      answer:
-        "回答应该包含兴趣来源 + 学习体验 + 未来方向。可说：I chose this major because I have always been interested in how software systems solve real-world problems. During my study, courses such as data structures and database systems helped me realize the beauty of logical thinking and system design. I hope to continue developing in this field in graduate school.",
-    },
-    {
-      id: "e12",
-      category: "专业动机",
-      question: "Why are you interested in computer science?",
-      subtitle: "扩展题：你为什么对计算机科学感兴趣？",
-      answer:
-        "这道题仍然围绕文档里的“为什么选择专业”。可以少讲决定，多讲兴趣形成过程，例如编程启蒙、课程体验、项目实践。结尾落到读研动机：I want to deepen both my theoretical understanding and practical ability in this field.",
-    },
-    {
-      id: "e5",
-      category: "学业规划",
-      question: "Do you have any academic goals for the next three years?",
-      subtitle: "未来三年你有什么学业目标？",
-      answer:
-        "建议分三层：课程基础、项目/科研、职业方向。示例：In the first year, I want to strengthen my theoretical foundation. In the second year, I hope to join meaningful projects and improve my research ability. In the final stage, I want to focus on a clear direction and prepare for either further study or an engineering career.",
-    },
-    {
-      id: "e6",
-      category: "录取后规划",
-      question: "What will you do if you are admitted?",
-      subtitle: "如果你被录取了，你会怎么做？",
-      answer:
-        "核心是具体、踏实。可按“适应环境-补基础-找方向”回答：If I am admitted, I will first adapt to the new academic environment and review core subjects. Then I will actively communicate with teachers, read papers, and participate in projects. I also want to improve my coding and academic writing skills so that I can make steady progress.",
-    },
-    {
-      id: "e7",
-      category: "职业规划",
-      question: "What are your career plans after graduation?",
-      subtitle: "毕业后你的职业规划是什么？",
-      answer:
-        "回答可保持开放但要有主线：After graduation, I hope to work in a technical position related to software development, data engineering, or AI applications. During graduate study, I want to understand my strengths better through courses and projects. In the long term, I hope to become an engineer who can combine theory with practical problem solving.",
-    },
-    {
-      id: "e13",
-      category: "职业规划",
-      question: "What kind of job do you want to do in the future?",
-      subtitle: "扩展题：你未来想从事什么样的工作？",
-      answer:
-        "这是对职业规划题的自然追问。答题时建议给出一个主方向，例如 software development、data analysis、AI application engineer，再补一句为什么适合你，以及研究生阶段准备如何为这个方向积累能力。",
-    },
-    {
-      id: "e8",
-      category: "压力管理",
-      question: "How do you deal with pressure?",
-      subtitle: "你如何应对压力？",
-      answer:
-        "建议三步：识别压力来源、拆解任务、保持节奏。示例：When I feel stressed, I first identify the main reason and divide the task into smaller parts. Then I make a realistic plan and finish the most urgent part first. I also keep exercising or walking to stay calm. This method helps me recover focus quickly.",
-    },
-    {
-      id: "e9",
-      category: "兴趣爱好",
-      question: "What do you usually do in your spare time?",
-      subtitle: "你业余时间通常做什么？",
-      answer:
-        "不要只报菜名，要和个人成长挂钩。可以说：In my spare time, I usually read technical blogs, exercise, and sometimes watch documentaries. These activities help me relax and keep learning at the same time. For example, reading about new technologies often inspires me to think about my own projects.",
-    },
-    {
-      id: "e14",
-      category: "兴趣爱好",
-      question: "How do your hobbies help your study or life?",
-      subtitle: "扩展题：你的爱好对学习和生活有什么帮助？",
-      answer:
-        "这是由“业余时间做什么”延伸出的常见追问。可以把爱好和能力联系起来，例如运动帮助我减压并保持专注，阅读帮助我扩大视野，技术博客帮助我了解行业趋势。这样回答更完整，也更自然。",
-    },
-    {
-      id: "e15",
-      category: "书影音",
-      question: "What is your favorite book or movie? Why?",
-      subtitle: "你最喜欢的一本书或一部电影是什么？为什么？",
-      answer:
-        "这题来自文档，回答要避免只讲情节。建议结构：是什么、核心内容或主题、为什么影响你、它给你的启发。最好选自己真的熟悉的作品，并把原因落到成长、思考方式或价值观上。",
-    },
-    {
-      id: "e10",
-      category: "影响人物",
-      question: "Who has influenced you the most in your life?",
-      subtitle: "对你影响最大的人是谁？",
-      answer:
-        "回答重点是真实和具体。结构：人物是谁 + 影响了什么 + 一个例子。示例：The person who has influenced me the most is my mother/father/a teacher. He or she taught me to stay responsible and patient. When I faced setbacks in study, this attitude helped me continue improving instead of giving up.",
-    },
-    {
-      id: "e16",
-      category: "综合英语",
-      question: "Why do you want to pursue postgraduate study instead of working right away?",
-      subtitle: "扩展题：为什么你想继续读研，而不是直接工作？",
-      answer:
-        "这是由录取后规划、职业规划进一步延伸出的高频题。建议从三点回答：当前能力边界、读研能补什么、对长期发展的帮助。重点是说明你是经过思考后选择深造，而不是逃避就业。",
-    },
-  ],
-  professional: [
-    {
-      id: "p1",
-      category: "数据库",
-      question: "什么是关系、关系模式和关系数据库？三者有什么区别？",
-      subtitle: "文档原题，数据库基础概念题。",
-      answer:
-        "关系可以理解为一张二维表；关系模式是对关系结构的描述，包括属性名、数据类型、约束等；关系数据库是由多个有联系的关系组成的数据库集合。简单说，关系是数据实例，关系模式是结构定义，关系数据库是整体系统中的数据组织形式。",
-    },
-    {
-      id: "p2",
-      category: "数据库",
-      question: "什么是 E-R 图？它由哪几个基本部分组成？",
-      subtitle: "文档原题，适合数据库设计类问题。",
-      answer:
-        "E-R 图是数据库概念结构设计中常用的建模工具，用来描述现实世界中的实体及其联系。它的基本组成包括实体、属性和联系。实体表示客观对象，属性描述实体特征，联系表示实体之间的关系。",
-    },
-    {
-      id: "p3",
-      category: "软件工程",
-      question: "软件维护分为哪几种？分别是什么意思？",
-      subtitle: "文档原题，容易被忽略但很常考。",
-      answer:
-        "软件维护通常分为改正性维护、适应性维护、完善性维护和预防性维护。改正性维护是修复错误；适应性维护是适应环境变化；完善性维护是增强功能和性能；预防性维护是提前优化系统结构，降低未来出问题的风险。",
-    },
-    {
-      id: "p4",
-      category: "软件工程",
-      question: "什么是模块化开发？这样做有什么好处？",
-      subtitle: "文档原题，适合结合项目经验回答。",
-      answer:
-        "模块化开发是把一个复杂系统拆分为若干功能相对独立、接口清晰的模块分别设计和实现。这样做有利于降低系统复杂度、提高可维护性、便于团队分工协作，也更方便测试、复用和后续扩展。",
-    },
-    {
-      id: "p5",
-      category: "操作系统",
-      question: "中断和异常有什么区别？",
-      subtitle: "文档原题，操作系统和组成原理都常见。",
-      answer:
-        "中断通常由外部事件触发，例如 I/O 完成、时钟到时；异常通常由当前正在执行的指令引起，例如除零、越界、缺页等。两者都会打断当前程序流程并转入相应处理程序，但触发来源不同。",
-    },
-    {
-      id: "p6",
-      category: "计算机网络",
-      question: "IP 地址和 MAC 地址有什么区别？ARP 协议的作用是什么？",
-      subtitle: "文档原题整合版，网络基础高频题。",
-      answer:
-        "IP 地址是网络层地址，用于标识主机在网络中的逻辑位置；MAC 地址是数据链路层地址，用于标识网卡的物理地址。ARP 协议的作用是根据 IP 地址解析出对应的 MAC 地址，从而完成局域网内的数据帧传输。",
-    },
-    {
-      id: "p7",
-      category: "计算机组成原理",
-      question: "逻辑地址、物理地址和相对地址有什么区别？",
-      subtitle: "文档原题，地址概念题。",
-      answer:
-        "逻辑地址是程序运行时使用的地址，也常叫虚拟地址；物理地址是内存单元在主存中的实际地址；相对地址通常是相对于某个基址或段首地址的偏移量。程序执行时通常需要经过地址转换，才能把逻辑地址映射到物理地址。",
-    },
-    {
-      id: "p8",
-      category: "数据库",
-      question: "事务的四个特性 ACID 是什么？",
-      subtitle: "文档原题，数据库基础高频题。",
-      answer:
-        "ACID 指原子性、一致性、隔离性、持久性。原子性表示事务中的操作要么全部成功要么全部失败；一致性表示事务执行前后数据库要保持一致约束；隔离性表示并发事务之间互不干扰；持久性表示事务提交后的结果应该被永久保存。",
-    },
-    {
-      id: "p9",
-      category: "数据库",
-      question: "什么是脏读、不可重复读和幻读？",
-      subtitle: "文档原题，建议结合并发场景举例。",
-      answer:
-        "脏读是读取到了其他事务尚未提交的数据；不可重复读是同一事务两次读取同一条记录得到不同结果，通常是中途被其他事务修改；幻读是同一事务按条件两次查询，结果集行数发生变化，通常是其他事务插入或删除了满足条件的记录。",
-    },
-    {
-      id: "p10",
-      category: "数据库",
-      question: "为什么数据库需要锁机制？常见锁有哪些？",
-      subtitle: "文档原题，适合追问共享锁和排他锁。",
-      answer:
-        "数据库加锁是为了解决并发访问带来的数据不一致问题，保证事务隔离性。常见锁有共享锁和排他锁：共享锁允许多个事务同时读，排他锁会阻止其他事务读写相同资源。工程中还会涉及行锁、表锁、意向锁等不同粒度的锁。",
-    },
-    {
-      id: "p11",
-      category: "数据库",
-      question: "什么是视图？视图的优点和局限是什么？",
-      subtitle: "文档原题，建议补充哪些视图不能更新。",
-      answer:
-        "视图是基于一个或多个基本表定义出来的虚表，通常不直接存储数据。优点包括简化复杂查询、提高安全性、从不同角度展示数据、增强逻辑独立性。局限在于部分复杂视图不能更新，例如涉及分组、聚合、多表连接或去重的视图。",
-    },
-    {
-      id: "p12",
-      category: "数据库",
-      question: "1NF、2NF、3NF 的定义是什么？为什么要做范式设计？",
-      subtitle: "文档原题，关系数据库设计高频题。",
-      answer:
-        "1NF 要求属性不可再分；2NF 要求在 1NF 基础上消除非主属性对候选键的部分函数依赖；3NF 要求在 2NF 基础上消除非主属性对候选键的传递依赖。范式设计的目标是减少数据冗余、避免更新异常、提升数据一致性。",
-    },
-    {
-      id: "p13",
-      category: "数据库",
-      question: "什么是数据库的三级模式结构和二级映像？它们如何保证数据独立性？",
-      subtitle: "文档原题，偏理论但很经典。",
-      answer:
-        "三级模式结构包括外模式、模式和内模式，分别对应用户视图、全局逻辑结构和物理存储结构。二级映像指外模式/模式映像和模式/内模式映像。前者保证逻辑独立性，后者保证物理独立性，也就是上层应用尽量不受下层结构变化影响。",
-    },
-    {
-      id: "p14",
-      category: "软件工程",
-      question: "黑盒测试和白盒测试的区别是什么？",
-      subtitle: "文档原题，测试基础题。",
-      answer:
-        "黑盒测试从功能和输入输出角度验证软件是否符合需求，不关心内部实现；白盒测试关注程序内部逻辑与代码结构，例如语句覆盖、分支覆盖、路径覆盖。前者偏用户视角，后者偏开发视角，实际中通常结合使用。",
-    },
-    {
-      id: "p15",
-      category: "软件工程",
-      question: "α 测试和 β 测试的区别是什么？",
-      subtitle: "文档原题，容易和内测外测混淆。",
-      answer:
-        "α 测试通常由开发方或受控环境中的内部用户完成，目的是尽早发现问题；β 测试通常由真实用户在实际使用环境中进行，更接近正式发布前的验证。二者都用于改进产品质量，但参与者和环境不同。",
-    },
-    {
-      id: "p16",
-      category: "软件工程",
-      question: "软件生命周期包括哪些阶段？需求分析阶段通常要做什么？",
-      subtitle: "由文档两题整合而来。",
-      answer:
-        "软件生命周期一般包括可行性分析、需求分析、概要设计、详细设计、编码、测试、部署和维护。需求分析阶段需要明确功能需求、性能需求、约束条件和用户场景，并形成需求规格说明书等文档，为后续设计和实现提供依据。",
-    },
-    {
-      id: "p17",
-      category: "软件工程",
-      question: "常见的软件工程模型有哪些？各有什么特点？",
-      subtitle: "文档原题，适合答瀑布、原型、增量、螺旋、敏捷。",
-      answer:
-        "瀑布模型阶段清晰、文档规范，但对需求变更不够灵活；原型模型适合需求不明确场景；增量模型支持分阶段交付；螺旋模型强调风险分析，适合大型复杂项目；敏捷开发强调快速迭代、持续反馈和团队协作，适合需求变化较快的项目。",
-    },
-    {
-      id: "p18",
-      category: "操作系统",
-      question: "什么是操作系统？操作系统的主要功能和四个特性是什么？",
-      subtitle: "文档原题，建议从定义到功能完整回答。",
-      answer:
-        "操作系统是管理计算机硬件与软件资源、为用户和应用程序提供服务的系统软件。主要功能包括进程管理、存储管理、文件管理、设备管理和用户接口。常说的四个特性包括并发、共享、虚拟和异步。",
-    },
-    {
-      id: "p19",
-      category: "操作系统",
-      question: "进程和线程的区别是什么？",
-      subtitle: "文档原题，操作系统必考。",
-      answer:
-        "进程是资源分配的基本单位，线程是 CPU 调度的基本单位。一个进程可以包含多个线程，同一进程内线程共享代码段、数据段和打开的文件等资源，但拥有独立的栈和寄存器上下文。进程切换开销通常大于线程切换开销。",
-    },
-    {
-      id: "p20",
-      category: "操作系统",
-      question: "什么是系统调用？系统调用和过程调用有什么区别？",
-      subtitle: "文档原题，容易和普通函数调用混淆。",
-      answer:
-        "系统调用是用户程序向操作系统内核请求服务的接口，例如文件操作、进程控制、内存分配等。系统调用会发生用户态到内核态切换，而普通过程调用通常只在用户态程序内部执行，不涉及权限级别变化，因此开销更小。",
-    },
-    {
-      id: "p21",
-      category: "操作系统",
-      question: "什么是临界区？解决临界区问题需要满足什么条件？",
-      subtitle: "文档原题，适合继续追问信号量。",
-      answer:
-        "临界区是访问临界资源的那段代码。解决临界区问题通常要满足互斥、空闲让进、有限等待等基本要求，也就是同一时刻只能有一个进程进入临界区，同时不能让请求进程无限期等待。",
-    },
-    {
-      id: "p22",
-      category: "操作系统",
-      question: "什么是死锁？死锁产生的必要条件有哪些？如何处理死锁？",
-      subtitle: "文档原题整合版，回答更完整。",
-      answer:
-        "死锁是多个进程因争夺资源而相互等待、都无法继续推进的状态。产生死锁的四个必要条件是互斥、请求与保持、不剥夺、循环等待。处理方法主要有预防、避免、检测与解除，银行家算法属于死锁避免方法。",
-    },
-    {
-      id: "p23",
-      category: "操作系统",
-      question: "页面置换算法有哪些？FIFO、LRU、OPT 有什么区别？",
-      subtitle: "文档原题，内存管理常考。",
-      answer:
-        "FIFO 按进入内存先后淘汰页面，实现简单但可能出现 Belady 异常；LRU 淘汰最近最少使用页面，更符合局部性原理，但实现成本更高；OPT 理论上最优，淘汰未来最长时间不用的页面，但实际系统难以准确实现，常作为理论上界。",
-    },
-    {
-      id: "p24",
-      category: "操作系统",
-      question: "进程间通信方式有哪些？同步和互斥分别是什么？",
-      subtitle: "文档原题整合版。",
-      answer:
-        "常见进程间通信方式有管道、消息队列、共享内存、信号量、套接字等。同步强调多个进程之间按一定次序协作，互斥强调多个进程不能同时访问某一临界资源。共享内存速度快，但通常需要配合同步机制一起使用。",
-    },
-    {
-      id: "p25",
-      category: "数据结构",
-      question: "什么是数据结构？数据的逻辑结构和存储结构分别是什么？",
-      subtitle: "文档原题，适合用总括式开场。",
-      answer:
-        "数据结构是研究数据对象及其关系，以及在计算机中如何组织和操作这些数据的学科。逻辑结构描述数据元素之间的逻辑关系，如线性结构、树、图；存储结构描述数据在计算机中的实际存放方式，如顺序存储、链式存储、索引存储和散列存储。",
-    },
-    {
-      id: "p26",
-      category: "数据结构",
-      question: "顺序表和链表有什么区别？",
-      subtitle: "文档原题，线性表基础高频题。",
-      answer:
-        "顺序表使用连续存储空间，支持随机访问，查询效率高，但插入删除时往往需要移动大量元素；链表使用非连续存储，通过指针连接节点，插入删除更灵活，但随机访问效率低。查多改少更适合顺序表，频繁插删更适合链表。",
-    },
-    {
-      id: "p27",
-      category: "数据结构",
-      question: "栈和队列的区别是什么？各自常见应用有哪些？",
-      subtitle: "文档原题，建议把应用场景一起答出来。",
-      answer:
-        "栈是先进后出，常用于函数调用、表达式求值、括号匹配；队列是先进先出，常用于任务调度、缓冲区和广度优先遍历。它们都是受限线性表，但访问顺序和应用场景不同。",
-    },
-    {
-      id: "p28",
-      category: "数据结构",
-      question: "快速排序的实现思想及时间复杂度是什么？",
-      subtitle: "文档原题，排序算法高频题。",
-      answer:
-        "快速排序采用分治思想，选一个基准元素，把序列划分成左右两部分，然后递归排序。平均时间复杂度是 O(n log n)，最坏情况下可能退化为 O(n^2)。空间复杂度主要来自递归调用栈，平均为 O(log n)。快速排序通常是不稳定排序。",
-    },
-    {
-      id: "p29",
-      category: "数据结构",
-      question: "什么是 KMP 算法？它相比朴素匹配的改进在哪里？",
-      subtitle: "文档原题，字符串匹配经典题。",
-      answer:
-        "KMP 是字符串模式匹配算法，核心是利用已匹配信息构造 next 数组，在匹配失败时避免主串指针回退。相比朴素匹配算法，它减少了重复比较，时间复杂度可达到 O(n + m)，在长字符串匹配场景中更高效。",
-    },
-    {
-      id: "p30",
-      category: "数据结构",
-      question: "B 树和 B+ 树有什么区别？",
-      subtitle: "文档原题，也常和数据库索引关联。",
-      answer:
-        "B 树的关键字和数据可以同时出现在内部节点和叶子节点；B+ 树的数据通常只存储在叶子节点，内部节点主要起索引作用。B+ 树叶子节点通常还通过链表连接，更适合范围查询和磁盘存储，因此数据库索引中更常使用 B+ 树。",
-    },
-    {
-      id: "p31",
-      category: "计算机网络",
-      question: "OSI 七层模型和 TCP/IP 模型分别是什么？",
-      subtitle: "文档原题，网络体系结构基础题。",
-      answer:
-        "OSI 七层模型包括物理层、数据链路层、网络层、传输层、会话层、表示层、应用层；TCP/IP 模型通常分为网络接口层、网际层、传输层和应用层。TCP/IP 更贴近实际互联网实现，OSI 更适合作为理论参考框架。",
-    },
-    {
-      id: "p32",
-      category: "计算机网络",
-      question: "TCP 和 UDP 的区别是什么？",
-      subtitle: "文档原题，网络最常考题之一。",
-      answer:
-        "TCP 面向连接，提供可靠传输、按序到达、流量控制和拥塞控制；UDP 是无连接协议，不保证可靠传输，但开销小、时延低。TCP 更适合网页、文件传输等场景，UDP 更适合实时音视频、在线游戏、DNS 等场景。",
-    },
-    {
-      id: "p33",
-      category: "计算机网络",
-      question: "请描述 TCP 三次握手和四次挥手的过程。",
-      subtitle: "文档原题，建议按时序回答。",
-      answer:
-        "三次握手过程是客户端发送 SYN，服务器返回 SYN+ACK，客户端再返回 ACK，连接建立。四次挥手是主动关闭方发送 FIN，被动方回复 ACK，待其数据发送完成后再发送 FIN，最后主动关闭方回复 ACK。因为 TCP 是全双工，所以双方关闭连接通常需要分别确认。",
-    },
-    {
-      id: "p34",
-      category: "计算机网络",
-      question: "流量控制和拥塞控制有什么区别？",
-      subtitle: "文档原题，概念很像但对象不同。",
-      answer:
-        "流量控制关注接收方处理能力，避免发送方发送过快导致接收方来不及接收；拥塞控制关注整个网络的承载能力，避免过多分组注入网络造成拥塞和丢包。前者是端到端问题，后者更偏网络整体资源问题。",
-    },
-    {
-      id: "p35",
-      category: "计算机网络",
-      question: "输入一个网址到获得页面，中间发生了什么？",
-      subtitle: "文档原题，综合性很强。",
-      answer:
-        "可以从浏览器解析 URL、DNS 解析域名、建立 TCP 连接、HTTPS 的 TLS 握手、发送 HTTP 请求、服务器处理并返回响应、浏览器解析 HTML/CSS/JS、构建渲染树并绘制页面这几个步骤来回答。逻辑清楚比细节堆砌更重要。",
-    },
-    {
-      id: "p36",
-      category: "计算机网络",
-      question: "HTTP、HTTPS、FTP 分别有什么特点？DNS 和 DHCP 的作用是什么？",
-      subtitle: "文档原题合并版，适合分类作答。",
-      answer:
-        "HTTP 用于超文本传输，默认明文；HTTPS 在 HTTP 基础上加入 TLS 加密，更安全；FTP 用于文件传输。DNS 的作用是把域名解析成 IP 地址，DHCP 的作用是为主机动态分配 IP 地址及相关网络配置信息。",
-    },
-    {
-      id: "p37",
-      category: "计算机组成原理",
-      question: "冯·诺依曼机的特点有哪些？什么是存储程序思想？",
-      subtitle: "文档原题整合版，组成原理开门题。",
-      answer:
-        "冯·诺依曼体系结构的核心特点包括：计算机由运算器、控制器、存储器、输入设备和输出设备组成；程序和数据都以二进制形式存储在存储器中；按地址顺序取指并执行。存储程序思想就是把程序当作数据一样存入存储器，再由计算机自动逐条取出执行。",
-    },
-    {
-      id: "p38",
-      category: "计算机组成原理",
-      question: "Cache 与主存的映射方式有哪些？写策略有哪些？",
-      subtitle: "文档原题，容易被追问。",
-      answer:
-        "Cache 与主存常见映射方式有直接映射、全相联映射和组相联映射。写策略主要有写直达和写回：写直达是同时更新 Cache 和主存，一致性好但写开销大；写回是先只改 Cache，替换时再写回主存，效率更高但控制更复杂。",
-    },
-    {
-      id: "p39",
-      category: "计算机组成原理",
-      question: "SRAM 和 DRAM 有什么区别？",
-      subtitle: "文档原题，主存与 Cache 基础题。",
-      answer:
-        "SRAM 采用触发器存储信息，不需要刷新，速度快、成本高、容量较小，常用于 Cache；DRAM 采用电容存储信息，需要定期刷新，速度相对慢但容量大、成本低，常用于主存。两者的差异本质上是速度、成本和容量之间的权衡。",
-    },
-    {
-      id: "p40",
-      category: "计算机组成原理",
-      question: "指令周期、机器周期、时钟周期分别是什么？",
-      subtitle: "文档原题，容易混淆时间层级。",
-      answer:
-        "时钟周期是 CPU 最基本的时间单位；机器周期通常是完成一个基本操作所需的时间，往往由若干时钟周期组成；指令周期是执行一条指令所需的全部时间，通常由若干机器周期组成。三者是从小到大的层级关系。",
-    },
-    {
-      id: "p41",
-      category: "计算机组成原理",
-      question: "什么是中断？中断响应优先级和中断处理优先级有什么区别？",
-      subtitle: "文档原题，适合补充中断流程。",
-      answer:
-        "中断是 CPU 暂停当前程序执行，转去处理更紧急事件的一种机制。中断响应优先级决定多个中断请求同时到来时先响应谁；中断处理优先级决定在处理中断服务程序期间，是否允许被其他更高优先级中断打断。两者关注的阶段不同。",
-    },
-    {
-      id: "p42",
-      category: "前沿知识",
-      question: "什么是人工智能？强人工智能和弱人工智能有什么区别？",
-      subtitle: "文档原题，前沿知识基础题。",
-      answer:
-        "人工智能是研究如何让机器表现出类似人类智能行为的技术与学科。弱人工智能专注于特定任务，例如图像识别、语音识别和推荐系统；强人工智能则假设机器具备接近人类通用智能的理解、推理和自主意识，目前仍属于理论目标。",
-    },
-    {
-      id: "p43",
-      category: "前沿知识",
-      question: "什么是机器学习？监督学习和无监督学习有什么区别？",
-      subtitle: "文档原题，建议从数据标签角度讲。",
-      answer:
-        "机器学习是让计算机通过数据自动学习规律并完成预测或决策的方法。监督学习使用带标签的数据训练模型，典型任务有分类和回归；无监督学习使用无标签数据挖掘结构信息，典型任务有聚类和降维。二者主要区别在于训练数据是否带标签以及任务目标不同。",
-    },
-    {
-      id: "p44",
-      category: "前沿知识",
-      question: "什么是深度学习？欠拟合和过拟合分别是什么意思？",
-      subtitle: "文档原题整合版。",
-      answer:
-        "深度学习是以多层神经网络为核心的机器学习方法，擅长从大量数据中自动提取特征。欠拟合表示模型过于简单，无法学到数据中的有效规律；过拟合表示模型在训练集上表现很好，但泛化到新数据时表现变差。解决过拟合常用正则化、数据增强、提前停止等方法。",
-    },
-    {
-      id: "p45",
-      category: "前沿知识",
-      question: "什么是云计算？常见的三种服务模式是什么？",
-      subtitle: "文档原题，概念题但很实用。",
-      answer:
-        "云计算是通过网络按需提供计算、存储、网络等资源的服务模式。常见服务模式有 IaaS、PaaS、SaaS：IaaS 提供基础设施资源，PaaS 提供开发部署平台，SaaS 直接向用户提供可使用的软件服务。",
-    },
-  ],
-  project: [
-    {
-      id: "pr1",
-      category: "项目概述",
-      question: "请你用 1 分钟介绍你的毕设 / 最重要的项目，重点说清楚背景、目标、技术路线和结果。",
-      subtitle: "先整体讲清楚，再进入细节。项目阶段最怕一上来就堆技术名词。",
-      answer:
-        "推荐结构：1）项目要解决什么问题；2）你的角色和负责模块；3）为什么选当前技术栈；4）最终做出了什么效果，最好有指标；5）复盘。模板：我的项目是……，目标是解决……。我主要负责……模块，选择……技术是因为……。最终系统在……场景下达到了……效果，例如准确率/响应时间/并发量。这个项目中我最大的收获是……",
-    },
-    {
-      id: "pr2",
-      category: "技术选型",
-      question: "你为什么选择现在这套技术方案？如果重新做一次，你会怎么优化？",
-      subtitle: "考察选型依据和复盘能力。",
-      answer:
-        "高分答法要体现比较意识：先说需求约束，再说方案对比，再说优化方向。例如：当时需要兼顾开发效率和部署成本，所以我选择了……而没有选……。如果重做，我会优先优化……，例如引入缓存、异步处理、模块解耦、数据清洗流程或更严格的评测方案。不要答成“因为我熟悉”。",
-    },
-    {
-      id: "pr3",
-      category: "个人贡献",
-      question: "这个项目中真正由你独立完成的部分有哪些？遇到的最难问题是什么？",
-      subtitle: "非常重要，直接区分“做过”和“看过”。",
-      answer:
-        "建议分清边界：我独立负责了 A、B、C 三部分，其中难点是……。为了解决它，我先定位问题，再查资料或做实验，最后通过……方案解决。结尾最好给出量化结果，如性能提升、错误率下降、开发周期缩短等。如果是团队项目，一定要明确自己的贡献比例和接口边界。",
-    },
-    {
-      id: "pr4",
-      category: "系统设计",
-      question: "请你描述一下系统的整体架构或核心模块之间的数据流。",
-      subtitle: "适合画图辅助，但口头表达也要清晰。",
-      answer:
-        "推荐按“输入-处理-输出”讲：用户请求或原始数据先进入……模块，经过……处理后写入……，再由……模块完成展示/推理/反馈。若有前后端、数据库、模型服务、消息队列、缓存等模块，要说明它们之间的调用关系和存在理由。说架构时不要只报技术栈，要讲信息如何流动。",
-    },
-    {
-      id: "pr5",
-      category: "性能与评估",
-      question: "你怎么证明这个项目是有效的？用了哪些指标或测试方法？",
-      subtitle: "项目答题经常缺这一块。",
-      answer:
-        "回答时要落到可验证指标。系统类项目常用响应时间、吞吐量、并发量、资源占用；算法类项目常用准确率、召回率、F1、AUC 等；产品类项目可补用户体验和稳定性测试。若没有正式实验，也要说明你是如何对比优化前后效果的，体现工程意识。",
-    },
-    {
-      id: "pr6",
-      category: "风险处理",
-      question: "如果项目规模继续扩大，最先会出现什么瓶颈？你打算怎么处理？",
-      subtitle: "考察工程思维和前瞻性。",
-      answer:
-        "先指出可能瓶颈，例如数据库读写、模型推理延迟、并发连接数、内存占用、模块耦合过高。再给解决思路，例如缓存、读写分离、索引优化、服务拆分、异步队列、批处理、模型压缩、监控报警等。重点是让老师看到你知道系统不是“跑起来就结束”。",
-    },
-  ],
-  random: [
-    {
-      id: "r1",
-      category: "AI 热点",
-      question: "你如何理解大模型、AIGC 在计算机领域的影响？",
-      subtitle: "别只说“很火”，要从能力边界和应用落地谈。",
-      answer:
-        "可从三个层面回答：1）大模型提升了自然语言处理、多模态生成和代码辅助的能力；2）它正在改变软件开发、教育、内容生产等行业；3）同时也存在幻觉、成本、数据安全和可解释性问题。结尾可以补一句：我更关注如何把大模型和具体业务场景结合，而不是只停留在概念层面。",
-    },
-    {
-      id: "r2",
-      category: "AI 热点",
-      question: "RAG、微调、Prompt Engineering 三者有什么区别？",
-      subtitle: "这是近年复试里很容易加分的一题。",
-      answer:
-        "Prompt Engineering 主要通过设计提示词引导模型输出，不改变模型参数；RAG 是在生成前检索外部知识，再把检索结果提供给模型，提升事实性和时效性；微调则是通过额外数据训练模型参数，让模型更适应特定任务。三者适用场景不同：Prompt 成本最低，RAG 适合知识更新快的场景，微调适合稳定的垂直任务风格和能力塑造。",
-    },
-    {
-      id: "r3",
-      category: "AI 热点",
-      question: "你怎么看待 AI 幻觉问题？有没有什么缓解思路？",
-      subtitle: "要答成“问题 + 原因 + 方案”的结构。",
-      answer:
-        "AI 幻觉指模型输出看起来合理但事实不准确的内容。原因包括训练数据噪声、生成式目标本身不等于真实性，以及知识更新滞后。缓解方式可以说：引入 RAG、增加工具调用、使用更严格的评测和人工校验、对高风险场景加入规则约束和多轮验证。重点是承认问题存在，同时给出工程解决路径。",
-    },
-    {
-      id: "r4",
-      category: "本科经历",
-      question: "请说一段你在本科项目或竞赛中最能体现成长的经历。",
-      subtitle: "重点不是讲故事，而是讲变化。",
-      answer:
-        "建议采用 STAR：情境、任务、行动、结果。尤其要强调你原来不会什么，后来是怎么补起来的。例如：我在某次竞赛中负责……，起初卡在……，后来通过……解决，最终获得……结果。这次经历让我意识到……，也让我更想继续深造。回答里要有反思，不能只报奖项名。",
-    },
-    {
-      id: "r5",
-      category: "本科经历",
-      question: "如果老师认为你的本科经历亮点不够，你会如何回应？",
-      subtitle: "考察真实、抗压和自我认知。",
-      answer:
-        "不建议硬辩。可以坦诚承认平台或机会有限，但强调持续积累和成长轨迹。例如：我承认自己的经历没有特别耀眼的竞赛结果，但我在已有条件下尽量把课程、项目和实践做扎实。我更重视从每一次任务中提炼方法，也希望在研究生阶段进入更高强度的平台继续提升。",
-    },
-    {
-      id: "r6",
-      category: "科研兴趣",
-      question: "读研期间如果让你在科研和工程之间做平衡，你会怎么做？",
-      subtitle: "答案不要极端，老师通常更喜欢踏实的平衡观。",
-      answer:
-        "可回答：我认为科研和工程并不是割裂的。前期我会先补足理论基础和阅读能力，再通过项目把理论落到实践中。科研训练能提升问题抽象与分析能力，工程实践能帮助我验证想法、理解真实约束。我的目标是找到一个两者能够相互促进的方向。",
-    },
-    {
-      id: "r7",
-      category: "AI 热点",
-      question: "你了解智能体 Agent 吗？它和普通问答式大模型有什么不同？",
-      subtitle: "近两年较高频，适合体现前沿关注度。",
-      answer:
-        "可以这样答：普通问答式大模型通常是单轮或多轮文本生成，核心是根据上下文给出回答；Agent 更强调目标驱动、任务规划、工具调用和状态管理，能够把复杂任务拆解后分步执行。例如搜索资料、调用代码工具、读取文档、生成结果等。它的问题在于稳定性、成本和评估仍然不容易。",
-    },
-    {
-      id: "r8",
-      category: "综合素质",
-      question: "如果你回答到一半突然卡住，你会如何处理？",
-      subtitle: "用于观察临场应变和表达修复能力。",
-      answer:
-        "推荐答法：我会先稳定情绪，快速回到问题主线，必要时明确告诉老师“我从定义/背景/例子重新组织一下”。面试不是要求每一句都完美，而是看能否在压力下恢复结构。你也可以补一句：平时我会通过限时模拟训练自己在卡顿后快速重建表达。",
-    },
-  ],
+  english: [],
+  professional: [],
+  project: [],
+  random: [],
 };
 
 const issueSolutions = {
@@ -707,509 +104,206 @@ const noteKeywordRules = [
   { keywords: ["没反思"], issue: "缺少反思" },
 ];
 
-let appState = loadState();
+const viewMeta = {
+  overviewView: { title: "系统总览", subtitle: "查看角色归属、目录规模、订单状态和快捷入口。", badge: "总览模式" },
+  materialsView: { title: "资料中心", subtitle: "学生查看资料预览和购买状态，代理维护本专业资料。", badge: "资料模式" },
+  ordersView: { title: "订单中心", subtitle: "按角色查看订单状态、付款进度和代理确认流程。", badge: "订单模式" },
+  interviewView: { title: "模拟面试", subtitle: "现场抽题、评分、记录老师点评并生成报告。", badge: "面试模式" },
+  reportView: { title: "报告记录", subtitle: "整理当前报告并保存、回看历史模拟记录。", badge: "报告模式" },
+  catalogView: { title: "学校专业与商品", subtitle: "管理员统一维护学校、专业代码和资料商品。", badge: "目录模式" },
+  questionBankView: { title: "题库管理", subtitle: "按学校专业维护独立题库，支持卡片化编辑和文档导入。", badge: "题库模式" },
+  usersView: { title: "用户管理", subtitle: "管理员分层管理代理与学生，代理只查看本专业学生。", badge: "用户模式" },
+};
+
+const roleViews = {
+  admin: ["overviewView", "materialsView", "ordersView", "interviewView", "reportView", "catalogView", "questionBankView", "usersView"],
+  agent: ["overviewView", "materialsView", "ordersView", "questionBankView", "usersView"],
+  student: ["overviewView", "materialsView", "ordersView", "interviewView", "reportView"],
+};
+
+const viewRouteMap = {
+  overviewView: "overview",
+  materialsView: "materials",
+  ordersView: "orders",
+  interviewView: "interview",
+  reportView: "report",
+  catalogView: "catalog",
+  questionBankView: "questions",
+  usersView: "users",
+};
+
+let currentUser = readStoredUser();
+let currentView = window.localStorage.getItem(VIEW_KEY) || "overviewView";
 let timerInterval = null;
 let activeSpeechKey = null;
 let activeAiRequestKey = null;
 let activeDictationKey = null;
 let activeRecognition = null;
-let activeDictationTextarea = null;
-let currentUser = readStoredUser();
 let editingQuestionId = null;
-let currentView = window.localStorage.getItem(VIEW_KEY) || "overviewView";
+let paymentPollTimer = null;
+let liveRefreshTimer = null;
+let editingCatalogProductId = null;
+let selectedProductId = null;
+let selectedOrderId = null;
 
-const stagesRoot = document.querySelector("#stagesRoot");
+const catalogState = {
+  schools: [],
+  majorsBySchool: new Map(),
+};
+
+const appData = {
+  products: [],
+  orders: [],
+  interviews: [],
+  users: [],
+  schools: [],
+  majors: [],
+  adminProducts: [],
+  adminSummary: null,
+  agentSummary: null,
+  agentStudents: [],
+  runtimeConfig: null,
+};
+
+const paymentState = {
+  orderId: null,
+  orderNo: "",
+  amount: "",
+  codeUrl: "",
+  qrCodeDataUrl: "",
+  expiresAt: "",
+  tradeState: "",
+};
+
+const productAssetsCache = new Map();
+const appState = loadState();
+
+const appNav = document.querySelector("#appNav");
+const currentUserLabel = document.querySelector("#currentUserLabel");
+const logoutBtn = document.querySelector("#logoutBtn");
+const workspaceTitle = document.querySelector("#workspaceTitle");
+const workspaceSubtitle = document.querySelector("#workspaceSubtitle");
+const workspaceModeBadge = document.querySelector("#workspaceModeBadge");
+const viewSections = [...document.querySelectorAll(".workspace-view")];
+const actionGroups = [...document.querySelectorAll(".action-group")];
 const statsRow = document.querySelector("#statsRow");
-const overviewQuestionCards = document.querySelector("#overviewQuestionCards");
-const overviewStageSummary = document.querySelector("#overviewStageSummary");
+const overviewQuickLinks = document.querySelector("#overviewQuickLinks");
 const overviewTips = document.querySelector("#overviewTips");
+const studentMaterialPanel = document.querySelector("#studentMaterialPanel");
+const managementMaterialPanel = document.querySelector("#managementMaterialPanel");
+const ordersSummary = document.querySelector("#ordersSummary");
+const orderList = document.querySelector("#orderList");
+const savedInterviewList = document.querySelector("#savedInterviewList");
+const catalogSummaryList = document.querySelector("#catalogSummaryList");
+const userList = document.querySelector("#userList");
+const questionList = document.querySelector("#questionList");
+const stagesRoot = document.querySelector("#stagesRoot");
 const reportOutput = document.querySelector("#reportOutput");
+const printReportPreview = document.querySelector("#printReportPreview");
 const timerDisplay = document.querySelector("#timerDisplay");
 const timerStatus = document.querySelector("#timerStatus");
 const timerGuide = document.querySelector("#timerGuide");
 const weightTotal = document.querySelector("#weightTotal");
 const weightedScore = document.querySelector("#weightedScore");
 const weightHint = document.querySelector("#weightHint");
-const printReportPreview = document.querySelector("#printReportPreview");
 const aiBaseUrlInput = document.querySelector("#aiBaseUrl");
 const aiModelInput = document.querySelector("#aiModel");
 const aiApiKeyInput = document.querySelector("#aiApiKey");
 const aiConfigStatus = document.querySelector("#aiConfigStatus");
-const currentUserLabel = document.querySelector("#currentUserLabel");
-const logoutBtn = document.querySelector("#logoutBtn");
-const appNav = document.querySelector("#appNav");
-const workspaceTitle = document.querySelector("#workspaceTitle");
-const workspaceSubtitle = document.querySelector("#workspaceSubtitle");
-const workspaceModeBadge = document.querySelector("#workspaceModeBadge");
+const navCatalog = document.querySelector("#navCatalog");
 const navQuestionBank = document.querySelector("#navQuestionBank");
 const navUsers = document.querySelector("#navUsers");
-const questionBankQuickEntry = document.querySelector("#questionBankQuickEntry");
-const userQuickEntry = document.querySelector("#userQuickEntry");
-const adminPanel = document.querySelector("#adminPanel");
-const createUserForm = document.querySelector("#createUserForm");
-const createUserMessage = document.querySelector("#createUserMessage");
-const userList = document.querySelector("#userList");
-const refreshUsersBtn = document.querySelector("#refreshUsersBtn");
-const questionAdminPanel = document.querySelector("#questionAdminPanel");
+const productEditSelect = document.querySelector("#productEditSelect");
+const paymentModal = document.querySelector("#paymentModal");
+const paymentQrImage = document.querySelector("#paymentQrImage");
+const paymentOrderLabel = document.querySelector("#paymentOrderLabel");
+const paymentAmountLabel = document.querySelector("#paymentAmountLabel");
+const paymentExpireLabel = document.querySelector("#paymentExpireLabel");
+const paymentStatusLabel = document.querySelector("#paymentStatusLabel");
+const paymentHintLabel = document.querySelector("#paymentHintLabel");
+const closePaymentModalBtn = document.querySelector("#closePaymentModalBtn");
+const refreshPaymentStatusBtn = document.querySelector("#refreshPaymentStatusBtn");
+const copyPaymentCodeBtn = document.querySelector("#copyPaymentCodeBtn");
+const interviewLockedPanel = document.querySelector("#interviewLockedPanel");
+const reportLockedPanel = document.querySelector("#reportLockedPanel");
+const controlPanel = document.querySelector("#interviewView .control-panel");
+const stagePanel = document.querySelector("#interviewView .stage-panel");
+const reportPanel = document.querySelector("#reportView .report-panel");
+const materialPreviewModal = document.querySelector("#materialPreviewModal");
+const materialPreviewContent = document.querySelector("#materialPreviewContent");
+const closeMaterialPreviewBtn = document.querySelector("#closeMaterialPreviewBtn");
+const productManageModal = document.querySelector("#productManageModal");
+const closeProductManageBtn = document.querySelector("#closeProductManageBtn");
+const productManageForm = document.querySelector("#productManageForm");
+const productManageMessage = document.querySelector("#productManageMessage");
+const manageSchoolMajorFields = document.querySelector("#manageSchoolMajorFields");
+const manageProductMetaInfo = document.querySelector("#manageProductMetaInfo");
+const manageProductPriceField = document.querySelector("#manageProductPriceField");
+const manageProductStatusField = document.querySelector("#manageProductStatusField");
+const manageWechatEnabledField = document.querySelector("#manageWechatEnabledField");
+const manageReviewCommentField = document.querySelector("#manageReviewCommentField");
+const manageProductSubtitleField = document.querySelector("#manageProductSubtitleField");
+const manageAdminOnlyMetaFields = document.querySelector("#manageAdminOnlyMetaFields");
+const manageProductDescriptionField = document.querySelector("#manageProductDescriptionField");
+const manageSellingPointsField = document.querySelector("#manageSellingPointsField");
+const manageTargetStudentsField = document.querySelector("#manageTargetStudentsField");
+const manageMaterialOutlineField = document.querySelector("#manageMaterialOutlineField");
+const manageServiceNotesField = document.querySelector("#manageServiceNotesField");
+const manageFaqItemsField = document.querySelector("#manageFaqItemsField");
+const submitProductReviewBtn = document.querySelector("#submitProductReviewBtn");
+const approveProductBtn = document.querySelector("#approveProductBtn");
+const rejectProductBtn = document.querySelector("#rejectProductBtn");
+const deleteProductBtn = document.querySelector("#deleteProductBtn");
+const archiveProductBtn = document.querySelector("#archiveProductBtn");
+const openAssetManageFromProductBtn = document.querySelector("#openAssetManageFromProductBtn");
+const saveProductBtn = document.querySelector("#saveProductBtn");
+const assetManageModal = document.querySelector("#assetManageModal");
+const closeAssetManageBtn = document.querySelector("#closeAssetManageBtn");
+const assetManageForm = document.querySelector("#assetManageForm");
+const assetManageMessage = document.querySelector("#assetManageMessage");
+const manageAssetList = document.querySelector("#manageAssetList");
+const overviewDetailModal = document.querySelector("#overviewDetailModal");
+const overviewDetailContent = document.querySelector("#overviewDetailContent");
+const closeOverviewDetailBtn = document.querySelector("#closeOverviewDetailBtn");
+const questionManageModal = document.querySelector("#questionManageModal");
+const questionImportModal = document.querySelector("#questionImportModal");
+const closeQuestionManageBtn = document.querySelector("#closeQuestionManageBtn");
+const closeQuestionImportBtn = document.querySelector("#closeQuestionImportBtn");
+const openQuestionCreateBtn = document.querySelector("#openQuestionCreateBtn");
+const openQuestionImportBtn = document.querySelector("#openQuestionImportBtn");
 const questionForm = document.querySelector("#questionForm");
-const questionFormTitle = document.querySelector("#questionFormTitle");
-const cancelQuestionEditBtn = document.querySelector("#cancelQuestionEditBtn");
-const questionFormMessage = document.querySelector("#questionFormMessage");
-const questionList = document.querySelector("#questionList");
-const refreshQuestionsBtn = document.querySelector("#refreshQuestionsBtn");
-const questionStage = document.querySelector("#questionStage");
-const questionFilterStage = document.querySelector("#questionFilterStage");
-const questionKeyword = document.querySelector("#questionKeyword");
-const questionCategory = document.querySelector("#questionCategory");
-const questionText = document.querySelector("#questionText");
-const questionSubtitle = document.querySelector("#questionSubtitle");
-const questionAnswer = document.querySelector("#questionAnswer");
-const viewSections = [...document.querySelectorAll(".workspace-view")];
-const actionGroups = [...document.querySelectorAll(".action-group")];
+const questionImportForm = document.querySelector("#questionImportForm");
+const questionSchool = document.querySelector("#questionSchool");
+const questionMajor = document.querySelector("#questionMajor");
+const questionImportSchool = document.querySelector("#questionImportSchool");
+const questionImportMajor = document.querySelector("#questionImportMajor");
+const questionImportFile = document.querySelector("#questionImportFile");
 
-const viewMeta = {
-  overviewView: {
-    title: "系统总览",
-    subtitle: "查看题库规模、账号状态和各分区快速入口。",
-    badge: "总览模式",
-  },
-  interviewView: {
-    title: "模拟面试",
-    subtitle: "集中处理抽题、评分、现场追问和老师点评。",
-    badge: "面试模式",
-  },
-  reportView: {
-    title: "复试报告",
-    subtitle: "独立查看、刷新、复制和导出面试报告。",
-    badge: "报告模式",
-  },
-  aiConfigView: {
-    title: "AI 配置",
-    subtitle: "单独维护 AI 点评接口参数，避免和面试过程混在一起。",
-    badge: "配置模式",
-  },
-  questionBankView: {
-    title: "题库管理",
-    subtitle: "按阶段和关键词维护题库，修改后抽题立即生效。",
-    badge: "题库模式",
-  },
-  usersView: {
-    title: "用户管理",
-    subtitle: "创建账号、调整角色、重置密码和删除用户。",
-    badge: "用户模式",
-  },
-};
+function accountStatusLabel(status) {
+  return (
+    {
+      active: "正常",
+      pending_review: "待审核",
+      disabled: "停用",
+    }[status] || status || "正常"
+  );
+}
 
-logoutBtn?.addEventListener("click", () => {
-  clearAuthAndRedirect();
-});
-
-appNav?.addEventListener("click", (event) => {
-  const button = event.target.closest(".nav-link");
-  if (!button) return;
-  setActiveView(button.dataset.view);
-});
-
-document.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-jump-view]");
-  if (!button) return;
-  setActiveView(button.dataset.jumpView);
-});
-
-document.querySelector("#drawAllBtn").addEventListener("click", () => {
-  drawAllQuestions();
-  saveState();
-  render();
-});
-
-document.querySelector("#generateReportBtn")?.addEventListener("click", () => {
-  reportOutput.value = buildReport();
-  saveState();
-  setActiveView("reportView");
-});
-
-document.querySelector("#refreshReportBtn")?.addEventListener("click", () => {
-  reportOutput.value = buildReport();
-  saveState();
-});
-
-document.querySelector("#refreshReportInlineBtn")?.addEventListener("click", () => {
-  reportOutput.value = buildReport();
-  saveState();
-});
-
-document.querySelector("#copyReportBtn")?.addEventListener("click", async () => {
-  const text = buildReport();
-  reportOutput.value = text;
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch (error) {
-    reportOutput.focus();
-    reportOutput.select();
-    document.execCommand("copy");
-  }
-  document.querySelector("#copyReportBtn").textContent = "已复制";
-  window.setTimeout(() => {
-    document.querySelector("#copyReportBtn").textContent = "复制报告";
-  }, 1200);
-  saveState();
-});
-
-document.querySelector("#downloadReportBtn")?.addEventListener("click", () => {
-  const content = buildReport();
-  reportOutput.value = content;
-  const candidateName = appState.profile?.candidateName?.trim() || "未命名考生";
-  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${candidateName}-浙江师范大学复试模拟点评报告.md`;
-  anchor.click();
-  URL.revokeObjectURL(url);
-  saveState();
-});
-
-document.querySelector("#printReportBtn")?.addEventListener("click", () => {
-  const content = buildReport();
-  reportOutput.value = content;
-  printReportPreview.textContent = content;
-  saveState();
-  window.print();
-});
-
-document.querySelector("#startTimerBtn").addEventListener("click", startTimer);
-document.querySelector("#pauseTimerBtn").addEventListener("click", pauseTimer);
-document.querySelector("#resetTimerBtn").addEventListener("click", resetTimer);
-
-[
-  "candidateName",
-  "candidateSchool",
-  "candidateMajor",
-  "candidateTarget",
-].forEach((id) => {
-  document.querySelector(`#${id}`).addEventListener("input", (event) => {
-    appState.profile[id] = event.target.value;
-    saveState();
-    updateStats();
-  });
-});
-
-[
-  ["weightEnglish", "english"],
-  ["weightProfessional", "professional"],
-  ["weightProject", "project"],
-  ["weightRandom", "random"],
-].forEach(([elementId, key]) => {
-  document.querySelector(`#${elementId}`).addEventListener("input", (event) => {
-    const value = Number(event.target.value);
-    appState.meta.weights[key] = Number.isFinite(value) && value >= 0 ? value : 0;
-    saveState();
-    updateStats();
-  });
-});
-
-[
-  ["aiBaseUrl", "baseUrl"],
-  ["aiModel", "model"],
-  ["aiApiKey", "apiKey"],
-].forEach(([elementId, key]) => {
-  document.querySelector(`#${elementId}`).addEventListener("input", (event) => {
-    appState.meta.aiConfig[key] = event.target.value.trim();
-    saveState();
-    updateAiConfigStatus();
-  });
-});
-
-createUserForm?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const username = document.querySelector("#newUsername").value.trim();
-  const password = document.querySelector("#newPassword").value;
-  const role = document.querySelector("#newRole").value;
-
-  if (!username || !password) {
-    createUserMessage.textContent = "请输入用户名和初始密码。";
-    return;
-  }
-
-  createUserMessage.textContent = "创建中...";
-  try {
-    const result = await apiFetch("/api/users", {
-      method: "POST",
-      body: JSON.stringify({ username, password, role }),
-    });
-    createUserMessage.textContent = result.message || "用户创建成功。";
-    createUserForm.reset();
-    await refreshUserList();
-  } catch (error) {
-    createUserMessage.textContent = error.message;
-  }
-});
-
-refreshUsersBtn?.addEventListener("click", async () => {
-  await refreshUserList();
-});
-
-questionForm?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const payload = {
-    stageId: questionStage.value,
-    category: questionCategory.value.trim(),
-    question: questionText.value.trim(),
-    subtitle: questionSubtitle.value.trim(),
-    answer: questionAnswer.value.trim(),
-  };
-  if (!payload.stageId || !payload.category || !payload.question || !payload.subtitle || !payload.answer) {
-    questionFormMessage.textContent = "请把题目表单填写完整。";
-    return;
-  }
-  questionFormMessage.textContent = editingQuestionId ? "更新中..." : "创建中...";
-  try {
-    const result = await apiFetch(
-      editingQuestionId ? `/api/admin/questions/${editingQuestionId}` : "/api/admin/questions",
-      {
-        method: editingQuestionId ? "PUT" : "POST",
-        body: JSON.stringify(payload),
-      },
-    );
-    questionFormMessage.textContent = result.message || "保存成功。";
-    resetQuestionForm();
-    await loadQuestionData();
-    ensureAllStagesReady();
-    render();
-    await refreshQuestionList();
-  } catch (error) {
-    questionFormMessage.textContent = error.message;
-  }
-});
-
-cancelQuestionEditBtn?.addEventListener("click", () => {
-  resetQuestionForm();
-});
-
-refreshQuestionsBtn?.addEventListener("click", async () => {
-  await refreshQuestionList();
-});
-
-questionFilterStage?.addEventListener("change", async () => {
-  await refreshQuestionList();
-});
-
-questionKeyword?.addEventListener("input", async () => {
-  await refreshQuestionList();
-});
-
-userList?.addEventListener("click", async (event) => {
-  if (!event.target.classList.contains("reset-password-btn")) return;
-  const userId = event.target.dataset.userId;
-  const container = event.target.closest(".user-item");
-  const input = container.querySelector(".reset-password-input");
-  const nextPassword = input.value;
-  if (!nextPassword) {
-    window.alert("请先输入新密码。");
-    return;
-  }
-
-  event.target.disabled = true;
-  event.target.textContent = "更新中...";
-  try {
-    const result = await apiFetch(`/api/users/${userId}/password`, {
-      method: "PUT",
-      body: JSON.stringify({ password: nextPassword }),
-    });
-    input.value = "";
-    window.alert(result.message || "密码更新成功。");
-  } catch (error) {
-    window.alert(error.message);
-  } finally {
-    event.target.disabled = false;
-    event.target.textContent = "重置密码";
-  }
-});
-
-questionList?.addEventListener("click", async (event) => {
-  if (event.target.classList.contains("edit-question-btn")) {
-    const item = event.target.closest(".question-item");
-    editingQuestionId = item.dataset.id;
-    questionStage.value = item.dataset.stageId;
-    questionCategory.value = item.dataset.category;
-    questionText.value = item.dataset.question;
-    questionSubtitle.value = item.dataset.subtitle;
-    questionAnswer.value = item.dataset.answer;
-    questionFormTitle.textContent = "编辑题目";
-    cancelQuestionEditBtn.hidden = false;
-    questionFormMessage.textContent = "";
-    questionForm.scrollIntoView({ behavior: "smooth", block: "start" });
-    return;
-  }
-
-  if (event.target.classList.contains("delete-question-btn")) {
-    const item = event.target.closest(".question-item");
-    const confirmed = window.confirm(`确认删除这道题吗？\n\n${item.dataset.question}`);
-    if (!confirmed) return;
-    event.target.disabled = true;
-    event.target.textContent = "删除中...";
-    try {
-      const result = await apiFetch(`/api/admin/questions/${item.dataset.id}`, {
-        method: "DELETE",
-      });
-      window.alert(result.message || "题目已删除。");
-      await loadQuestionData();
-      ensureAllStagesReady();
-      render();
-      await refreshQuestionList();
-      if (editingQuestionId === item.dataset.id) {
-        resetQuestionForm();
-      }
-    } catch (error) {
-      window.alert(error.message);
-    } finally {
-      event.target.disabled = false;
-      event.target.textContent = "删除";
-    }
-  }
-});
-
-userList?.addEventListener("change", async (event) => {
-  if (!event.target.classList.contains("role-select")) return;
-  const userId = event.target.dataset.userId;
-  const role = event.target.value;
-  try {
-    const result = await apiFetch(`/api/users/${userId}/role`, {
-      method: "PUT",
-      body: JSON.stringify({ role }),
-    });
-    window.alert(result.message || "角色更新成功。");
-    await refreshUserList();
-  } catch (error) {
-    window.alert(error.message);
-    await refreshUserList();
-  }
-});
-
-userList?.addEventListener("click", async (event) => {
-  if (!event.target.classList.contains("delete-user-btn")) return;
-  const userId = event.target.dataset.userId;
-  const username = event.target.dataset.username;
-  const confirmed = window.confirm(`确认删除用户 ${username} 吗？删除后无法恢复。`);
-  if (!confirmed) return;
-  event.target.disabled = true;
-  event.target.textContent = "删除中...";
-  try {
-    const result = await apiFetch(`/api/users/${userId}`, {
-      method: "DELETE",
-    });
-    window.alert(result.message || "用户已删除。");
-    await refreshUserList();
-  } catch (error) {
-    window.alert(error.message);
-  } finally {
-    event.target.disabled = false;
-    event.target.textContent = "删除用户";
-  }
-});
-
-stagesRoot.addEventListener("input", (event) => {
-  const card = event.target.closest(".question-card");
-  if (!card) return;
-  const { stageId, slotIndex } = card.dataset;
-  const numericSlotIndex = Number(slotIndex);
-  const record = ensureRecord(stageId, numericSlotIndex);
-
-  if (event.target.classList.contains("score-input")) {
-    record.score = Number(event.target.value);
-    card.querySelector(".score-value").textContent = `${record.score} / 5`;
-  }
-  if (event.target.classList.contains("verdict-select")) {
-    record.verdict = event.target.value;
-  }
-  if (event.target.classList.contains("teacher-input")) {
-    record.teacherInput = event.target.value;
-  }
-  if (event.target.matches(".issue-tag input")) {
-    record.issues = [...card.querySelectorAll(".issue-tag input:checked")].map((input) => input.value);
-  }
-  saveState();
-  updateStats();
-});
-
-stagesRoot.addEventListener("click", async (event) => {
-  const stageCard = event.target.closest(".stage-card");
-  if (!stageCard) return;
-  const stageId = stageCard.dataset.stageId;
-
-  if (event.target.classList.contains("redraw-stage-btn")) {
-    stopQuestionSpeech();
-    stopVoiceInput();
-    drawStage(stageId);
-    saveState();
-    render();
-  }
-
-  if (event.target.classList.contains("redraw-question-btn")) {
-    const card = event.target.closest(".question-card");
-    stopQuestionSpeech();
-    stopVoiceInput();
-    drawSingleQuestion(stageId, Number(card.dataset.slotIndex));
-    saveState();
-    render();
-  }
-
-  if (event.target.classList.contains("ai-enrich-btn")) {
-    const card = event.target.closest(".question-card");
-    const numericSlotIndex = Number(card.dataset.slotIndex);
-    await enrichAiFeedback(stageId, numericSlotIndex, card);
-    const record = ensureRecord(stageId, numericSlotIndex);
-    card.querySelector(".ai-weaknesses").value = record.aiWeaknesses || "";
-    card.querySelector(".ai-suggestions").value = record.aiSuggestions || "";
-    saveState();
-  }
-
-  if (event.target.classList.contains("voice-input-btn")) {
-    const card = event.target.closest(".question-card");
-    const numericSlotIndex = Number(card.dataset.slotIndex);
-    toggleVoiceInput(stageId, numericSlotIndex, card);
-  }
-
-  if (event.target.classList.contains("speak-question-btn")) {
-    const card = event.target.closest(".question-card");
-    const numericSlotIndex = Number(card.dataset.slotIndex);
-    const question = getQuestion(stageId, ensureRecord(stageId, numericSlotIndex).questionId);
-    toggleQuestionSpeech(stageId, numericSlotIndex, question.question);
-    render();
-  }
-});
-
-function createDefaultState() {
-  const state = {
-    profile: {
-      candidateName: "",
-      candidateSchool: "",
-      candidateMajor: "",
-      candidateTarget: "",
-    },
-    stages: {},
-    report: "",
-    meta: {
-      weights: { ...DEFAULT_WEIGHTS },
-      timer: {
-        elapsedMs: 0,
-      startedAt: null,
-      running: false,
-    },
-      aiConfig: { ...DEFAULT_AI_CONFIG },
-    },
-  };
-  stageConfigs.forEach((stage) => {
-    state.stages[stage.id] = [];
-  });
-  return state;
+function accountStatusClass(status) {
+  return (
+    {
+      active: "status-approved",
+      pending_review: "status-pending",
+      disabled: "status-archived",
+    }[status] || "status-draft"
+  );
 }
 
 function readStoredUser() {
   try {
     const raw = window.localStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
-  } catch (error) {
+  } catch (_error) {
     return null;
   }
 }
@@ -1230,7 +324,6 @@ async function apiFetch(url, options = {}) {
     clearAuthAndRedirect();
     throw new Error("未登录。");
   }
-
   const headers = {
     ...(options.body ? { "Content-Type": "application/json" } : {}),
     ...(options.headers || {}),
@@ -1249,180 +342,8 @@ async function apiFetch(url, options = {}) {
   return payload;
 }
 
-async function hydrateSession() {
-  const token = getToken();
-  if (!token) {
-    clearAuthAndRedirect();
-    return;
-  }
-  const result = await apiFetch("/api/auth/me");
-  currentUser = result.user;
-  window.localStorage.setItem(USER_KEY, JSON.stringify(currentUser));
-  updateSessionUi();
-}
-
-function updateSessionUi() {
-  const canManage = Boolean(currentUser?.role === "admin" && currentUser?.canManageUsers);
-  if (currentUserLabel) {
-    currentUserLabel.textContent = currentUser
-      ? `${currentUser.username} · ${currentUser.role === "admin" ? "管理员" : "普通用户"}`
-      : "未登录";
-  }
-  if (navQuestionBank) {
-    navQuestionBank.hidden = !canManage;
-  }
-  if (navUsers) {
-    navUsers.hidden = !canManage;
-  }
-  if (questionBankQuickEntry) {
-    questionBankQuickEntry.hidden = !canManage;
-  }
-  if (userQuickEntry) {
-    userQuickEntry.hidden = !canManage;
-  }
-  if (adminPanel) {
-    adminPanel.hidden = !canManage;
-  }
-  if (questionAdminPanel) {
-    questionAdminPanel.hidden = !canManage;
-  }
-  if (!canManage && (currentView === "usersView" || currentView === "questionBankView")) {
-    setActiveView("overviewView");
-  }
-}
-
-async function loadQuestionData() {
-  try {
-    const result = await apiFetch("/api/questions");
-    stageConfigs.splice(0, stageConfigs.length, ...result.stageConfigs);
-    Object.keys(questionBanks).forEach((key) => delete questionBanks[key]);
-    Object.assign(questionBanks, result.questionBanks);
-    fillQuestionStageOptions();
-    stageConfigs.forEach((stage) => {
-      if (!appState.stages[stage.id]) {
-        appState.stages[stage.id] = [];
-      }
-    });
-  } catch (error) {
-    window.alert(`题库加载失败，将先使用本地题库：${error.message}`);
-  }
-}
-
-async function refreshUserList() {
-  if (!(currentUser?.role === "admin" && currentUser?.canManageUsers) || !userList) return;
-  userList.innerHTML = "<p class=\"user-meta\">加载中...</p>";
-  try {
-    const result = await apiFetch("/api/users");
-    userList.innerHTML = result.users
-      .map(
-        (user) => `
-          <article class="user-item">
-            <div class="user-item-head">
-              <strong>${user.username}</strong>
-              <span class="badge category-badge">${user.role === "admin" ? "管理员" : "普通用户"}</span>
-            </div>
-            <p class="user-meta">创建时间：${new Date(user.createdAt).toLocaleString("zh-CN", { hour12: false })}</p>
-            <div class="password-row">
-              <select class="role-select" data-user-id="${user.id}">
-                <option value="user" ${user.role === "user" ? "selected" : ""}>普通用户</option>
-                <option value="admin" ${user.role === "admin" ? "selected" : ""}>管理员</option>
-              </select>
-              <button class="ghost-btn delete-user-btn" type="button" data-user-id="${user.id}" data-username="${user.username}">删除用户</button>
-            </div>
-            <div class="password-row">
-              <input class="reset-password-input" type="password" placeholder="输入新密码后重置" />
-              <button class="secondary-btn reset-password-btn" type="button" data-user-id="${user.id}">重置密码</button>
-            </div>
-          </article>
-        `,
-      )
-      .join("");
-  } catch (error) {
-    userList.innerHTML = `<p class="user-meta">${error.message}</p>`;
-  }
-}
-
-function fillQuestionStageOptions() {
-  if (!questionStage) return;
-  questionStage.innerHTML = stageConfigs
-    .map((stage) => `<option value="${stage.id}">${stage.title}</option>`)
-    .join("");
-  if (questionFilterStage) {
-    questionFilterStage.innerHTML = [
-      `<option value="">全部阶段</option>`,
-      ...stageConfigs.map((stage) => `<option value="${stage.id}">${stage.title}</option>`),
-    ].join("");
-  }
-}
-
-function resetQuestionForm() {
-  editingQuestionId = null;
-  questionForm?.reset();
-  fillQuestionStageOptions();
-  questionFormTitle.textContent = "新增题目";
-  cancelQuestionEditBtn.hidden = true;
-  questionFormMessage.textContent = "";
-}
-
-function ensureAllStagesReady() {
-  stageConfigs.forEach((stage) => {
-    if (!appState.stages[stage.id]) {
-      appState.stages[stage.id] = [];
-    }
-    const validIds = new Set((questionBanks[stage.id] || []).map((item) => item.id));
-    appState.stages[stage.id] = (appState.stages[stage.id] || []).filter((record) => validIds.has(record.questionId));
-    if (!appState.stages[stage.id].length && (questionBanks[stage.id] || []).length) {
-      drawStage(stage.id);
-    }
-  });
-}
-
-async function refreshQuestionList() {
-  if (!(currentUser?.role === "admin" && currentUser?.canManageUsers) || !questionList) return;
-  questionList.innerHTML = "<p class=\"user-meta\">加载中...</p>";
-  try {
-    const params = new URLSearchParams();
-    if (questionFilterStage?.value) {
-      params.set("stageId", questionFilterStage.value);
-    }
-    if (questionKeyword?.value.trim()) {
-      params.set("keyword", questionKeyword.value.trim());
-    }
-    const result = await apiFetch(`/api/admin/questions${params.toString() ? `?${params.toString()}` : ""}`);
-    questionList.innerHTML = result.questions
-      .map(
-        (item) => `
-          <article
-            class="question-item"
-            data-id="${escapeHtml(item.id)}"
-            data-stage-id="${escapeHtml(item.stageId)}"
-            data-category="${escapeHtml(item.category)}"
-            data-question="${escapeHtml(item.question)}"
-            data-subtitle="${escapeHtml(item.subtitle)}"
-            data-answer="${escapeHtml(item.answer)}"
-          >
-            <div class="user-item-head">
-              <span class="badge category-badge">${escapeHtml(item.stageTitle)}</span>
-              <span class="badge stage-badge">${escapeHtml(item.category)}</span>
-            </div>
-            <h4>${escapeHtml(item.question)}</h4>
-            <p class="user-meta">${escapeHtml(item.subtitle)}</p>
-            <p class="user-meta">${escapeHtml(item.answer.slice(0, 120))}${item.answer.length > 120 ? "..." : ""}</p>
-            <div class="question-item-actions">
-              <button class="secondary-btn edit-question-btn" type="button">编辑</button>
-              <button class="ghost-btn delete-question-btn" type="button">删除</button>
-            </div>
-          </article>
-        `,
-      )
-      .join("");
-  } catch (error) {
-    questionList.innerHTML = `<p class="user-meta">${escapeHtml(error.message)}</p>`;
-  }
-}
-
 function escapeHtml(value) {
-  return String(value)
+  return String(value || "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -1430,12 +351,432 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-function setActiveView(viewId) {
-  if (!viewMeta[viewId]) {
-    viewId = "overviewView";
+function formatCurrency(value) {
+  return `¥${Number(value || 0).toFixed(2)}`;
+}
+
+function roleLabel(role) {
+  if (role === "admin") return "管理员";
+  if (role === "agent") return "学校代理人";
+  return "学生";
+}
+
+function orderStatusLabel(status) {
+  return (
+    {
+      pending_payment: "待支付",
+      paid_pending_agent: "待代理确认",
+      unlocked: "已解锁",
+      closed: "已关闭",
+      refunded: "已退款",
+    }[status] || status
+  );
+}
+
+function productReviewStatusLabel(status) {
+  return (
+    {
+      draft: "草稿",
+      pending_review: "待审核",
+      approved: "已通过",
+      rejected: "已驳回",
+      archived: "已归档",
+      published: "已通过",
+    }[status] || status || "草稿"
+  );
+}
+
+function productReviewStatusClass(status) {
+  return (
+    {
+      draft: "status-draft",
+      pending_review: "status-pending",
+      approved: "status-approved",
+      rejected: "status-rejected",
+      archived: "status-archived",
+      published: "status-approved",
+    }[status] || "status-draft"
+  );
+}
+
+function hasPurchasedInterviewAccess() {
+  if (currentUser?.role !== "student") return true;
+  return appData.orders.some((order) => ["paid_pending_agent", "unlocked"].includes(order.status));
+}
+
+function questionsLoaded() {
+  return Object.values(questionBanks).some((items) => Array.isArray(items) && items.length);
+}
+
+async function ensureQuestionDataAvailable() {
+  if (!hasPurchasedInterviewAccess()) return;
+  if (questionsLoaded()) return;
+  await loadQuestionData();
+  ensureAllStagesReady();
+}
+
+function defaultViewForRole(role) {
+  return role === "student" ? "materialsView" : "overviewView";
+}
+
+function routeNameForView(viewId) {
+  return viewRouteMap[viewId] || "overview";
+}
+
+function viewIdForRoute(routeName) {
+  return Object.entries(viewRouteMap).find(([, value]) => value === routeName)?.[0] || null;
+}
+
+function readRouteState() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    viewId: viewIdForRoute(params.get("view")) || null,
+    productId: params.get("productId") || null,
+    orderId: params.get("orderId") || null,
+  };
+}
+
+function syncRouteState() {
+  const params = new URLSearchParams(window.location.search);
+  params.set("view", routeNameForView(currentView));
+  if (selectedProductId) {
+    params.set("productId", String(selectedProductId));
+  } else {
+    params.delete("productId");
   }
-  if ((viewId === "usersView" || viewId === "questionBankView") && !(currentUser?.role === "admin" && currentUser?.canManageUsers)) {
-    viewId = "overviewView";
+  if (selectedOrderId) {
+    params.set("orderId", String(selectedOrderId));
+  } else {
+    params.delete("orderId");
+  }
+  const queryString = params.toString();
+  const nextUrl = queryString ? `${window.location.pathname}?${queryString}` : window.location.pathname;
+  window.history.replaceState(null, "", nextUrl);
+}
+
+function getInitialView() {
+  const routeState = readRouteState();
+  const storedView = window.localStorage.getItem(VIEW_KEY);
+  const candidate =
+    routeState.viewId ||
+    (currentUser?.role === "student" ? defaultViewForRole(currentUser?.role) : storedView) ||
+    defaultViewForRole(currentUser?.role);
+  return availableViews().includes(candidate) ? candidate : defaultViewForRole(currentUser?.role);
+}
+
+function shouldLiveRefresh(viewId) {
+  const refreshMatrix = {
+    student: ["materialsView", "ordersView", "overviewView"],
+    agent: ["ordersView", "materialsView", "overviewView"],
+    admin: ["ordersView", "overviewView", "catalogView"],
+  };
+  return (refreshMatrix[currentUser?.role] || []).includes(viewId);
+}
+
+function stopLiveRefresh() {
+  if (liveRefreshTimer) {
+    window.clearInterval(liveRefreshTimer);
+    liveRefreshTimer = null;
+  }
+}
+
+function startLiveRefresh() {
+  stopLiveRefresh();
+  if (!currentUser || !shouldLiveRefresh(currentView)) return;
+  liveRefreshTimer = window.setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      await refreshViewData(currentView);
+    } catch (error) {
+      console.error(error);
+    }
+  }, LIVE_REFRESH_INTERVAL_MS);
+}
+
+function createDefaultState() {
+  const state = {
+    profile: {
+      candidateName: "",
+      candidateSchool: "",
+      candidateMajor: "",
+      candidateTarget: "",
+    },
+    stages: {},
+    report: "",
+    meta: {
+      weights: { ...DEFAULT_WEIGHTS },
+      timer: {
+        elapsedMs: 0,
+        startedAt: null,
+        running: false,
+      },
+      aiConfig: { ...DEFAULT_AI_CONFIG },
+    },
+  };
+  stageConfigs.forEach((stage) => {
+    state.stages[stage.id] = [];
+  });
+  return state;
+}
+
+function loadState() {
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+  if (!raw) return createDefaultState();
+  try {
+    const parsed = JSON.parse(raw);
+    parsed.profile = { ...createDefaultState().profile, ...(parsed.profile || {}) };
+    parsed.meta = parsed.meta || {};
+    parsed.meta.weights = { ...DEFAULT_WEIGHTS, ...(parsed.meta.weights || {}) };
+    parsed.meta.timer = {
+      elapsedMs: Number(parsed.meta.timer?.elapsedMs || 0),
+      startedAt: parsed.meta.timer?.startedAt || null,
+      running: Boolean(parsed.meta.timer?.running),
+    };
+    parsed.meta.aiConfig = { ...DEFAULT_AI_CONFIG, ...(parsed.meta.aiConfig || {}) };
+    parsed.stages = parsed.stages || {};
+    stageConfigs.forEach((stage) => {
+      parsed.stages[stage.id] = (parsed.stages[stage.id] || []).map((record) => normalizeRecord(record));
+    });
+    return parsed;
+  } catch (_error) {
+    return createDefaultState();
+  }
+}
+
+function saveState() {
+  appState.report = reportOutput.value;
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+}
+
+function normalizeRecord(record) {
+  return {
+    questionId: record.questionId,
+    score: Number(record.score || 3),
+    verdict: record.verdict || "中规中矩",
+    issues: Array.isArray(record.issues) ? record.issues : [],
+    teacherInput: record.teacherInput || "",
+    aiWeaknesses: record.aiWeaknesses || "",
+    aiSuggestions: record.aiSuggestions || "",
+  };
+}
+
+async function hydrateSession() {
+  const result = await apiFetch("/api/auth/me");
+  currentUser = result.user;
+  window.localStorage.setItem(USER_KEY, JSON.stringify(currentUser));
+}
+
+async function loadRuntimeConfig() {
+  appData.runtimeConfig = await apiFetch("/api/config");
+}
+
+async function loadCatalogData() {
+  const response = await fetch("/api/catalog/schools");
+  const schoolData = await response.json();
+  if (!response.ok) {
+    throw new Error(schoolData.message || "学校目录加载失败。");
+  }
+  catalogState.schools = schoolData.schools || [];
+  await Promise.all(
+    catalogState.schools.map(async (school) => {
+      const majorResponse = await fetch(`/api/catalog/schools/${school.id}/majors`);
+      const majorData = await majorResponse.json();
+      if (!majorResponse.ok) {
+        throw new Error(majorData.message || `专业目录加载失败：${school.name}`);
+      }
+      catalogState.majorsBySchool.set(String(school.id), majorData.majors || []);
+    }),
+  );
+}
+
+async function loadQuestionData() {
+  const result = await apiFetch("/api/questions");
+  stageConfigs.splice(0, stageConfigs.length, ...result.stageConfigs);
+  Object.keys(questionBanks).forEach((key) => delete questionBanks[key]);
+  Object.assign(questionBanks, result.questionBanks || {});
+}
+
+async function preloadAssets(products) {
+  await Promise.all(
+    (products || []).map(async (product) => {
+      const result = await apiFetch(`/api/products/${product.id}/assets`);
+      productAssetsCache.set(String(product.id), result.assets || []);
+    }),
+  );
+}
+
+async function refreshRoleData() {
+  if (currentUser.role === "student") {
+    const [productsResult, ordersResult] = await Promise.all([
+      apiFetch("/api/products"),
+      apiFetch("/api/orders"),
+    ]);
+    appData.products = productsResult.products || [];
+    appData.orders = ordersResult.orders || [];
+    if (hasPurchasedInterviewAccess()) {
+      const interviewsResult = await apiFetch("/api/mock/interviews");
+      appData.interviews = interviewsResult.interviews || [];
+      await ensureQuestionDataAvailable();
+    } else {
+      appData.interviews = [];
+    }
+    await preloadAssets(appData.products);
+    return;
+  }
+
+  if (currentUser.role === "agent") {
+    const [productsResult, summaryResult, ordersResult, studentsResult] = await Promise.all([
+      apiFetch("/api/agent/products"),
+      apiFetch("/api/agent/summary"),
+      apiFetch("/api/agent/orders"),
+      apiFetch("/api/agent/students"),
+    ]);
+    appData.products = productsResult.products || [];
+    appData.agentSummary = summaryResult.summary || null;
+    appData.orders = ordersResult.orders || [];
+    appData.agentStudents = studentsResult.students || [];
+    appData.interviews = [];
+    await ensureQuestionDataAvailable();
+    await preloadAssets(appData.products);
+    return;
+  }
+
+  const [summaryResult, schoolsResult, majorsResult, productsResult, ordersResult, usersResult, interviewsResult] = await Promise.all([
+    apiFetch("/api/admin/summary"),
+    apiFetch("/api/admin/schools"),
+    apiFetch("/api/admin/majors"),
+    apiFetch("/api/admin/products"),
+    apiFetch("/api/admin/orders"),
+    apiFetch("/api/users"),
+    apiFetch("/api/mock/interviews"),
+  ]);
+  appData.adminSummary = summaryResult.summary || null;
+  appData.schools = schoolsResult.schools || [];
+  appData.majors = majorsResult.majors || [];
+  appData.adminProducts = productsResult.products || [];
+  appData.products = appData.adminProducts;
+  appData.orders = ordersResult.orders || [];
+  appData.users = usersResult.users || [];
+  appData.interviews = interviewsResult.interviews || [];
+  await ensureQuestionDataAvailable();
+  await preloadAssets(appData.adminProducts);
+}
+
+function stopPaymentPolling() {
+  if (paymentPollTimer) {
+    window.clearInterval(paymentPollTimer);
+    paymentPollTimer = null;
+  }
+}
+
+function closePaymentModal() {
+  stopPaymentPolling();
+  paymentState.orderId = null;
+  paymentState.orderNo = "";
+  paymentState.amount = "";
+  paymentState.codeUrl = "";
+  paymentState.qrCodeDataUrl = "";
+  paymentState.expiresAt = "";
+  paymentState.tradeState = "";
+  if (paymentModal) {
+    paymentModal.hidden = true;
+  }
+}
+
+function syncPaymentModal() {
+  if (!paymentModal) return;
+  paymentQrImage.src = paymentState.qrCodeDataUrl || "";
+  paymentQrImage.hidden = !paymentState.qrCodeDataUrl;
+  paymentOrderLabel.textContent = paymentState.orderNo ? `订单号：${paymentState.orderNo}` : "";
+  paymentAmountLabel.textContent = paymentState.amount ? `金额：${formatCurrency(paymentState.amount)}` : "";
+  paymentExpireLabel.textContent = paymentState.expiresAt
+    ? `二维码有效期至：${new Date(paymentState.expiresAt).toLocaleString("zh-CN", { hour12: false })}`
+    : "";
+  const tradeState = paymentState.tradeState || "NOTPAY";
+  const stateMap = {
+    NOTPAY: "等待扫码支付",
+    USERPAYING: "已扫码，等待支付确认",
+    SUCCESS: "支付成功，等待代理确认",
+    CLOSED: "支付单已关闭，请重新发起支付",
+    REVOKED: "支付已撤销",
+    PAYERROR: "支付失败，请重试",
+  };
+  paymentStatusLabel.textContent = stateMap[tradeState] || `支付状态：${tradeState}`;
+  paymentHintLabel.textContent =
+    tradeState === "SUCCESS"
+      ? "微信支付已成功，系统已更新订单状态；代理确认后学生即可查看完整资料。"
+      : "请使用微信扫描二维码完成付款，支付成功后页面会自动更新。";
+}
+
+async function refreshPaymentStatus(orderId = paymentState.orderId, { silent = false } = {}) {
+  if (!orderId) return null;
+  try {
+    const result = await apiFetch(`/api/orders/${orderId}/pay/status`);
+    paymentState.tradeState = result.paymentStatus?.tradeState || "";
+    syncPaymentModal();
+    if (result.order && result.order.status && result.order.status !== "pending_payment") {
+      stopPaymentPolling();
+      await refreshRoleData();
+      render();
+    }
+    return result;
+  } catch (error) {
+    stopPaymentPolling();
+    if (!silent) {
+      window.alert(error.message);
+    }
+    throw error;
+  }
+}
+
+function startPaymentPolling(orderId) {
+  stopPaymentPolling();
+  paymentPollTimer = window.setInterval(() => {
+    refreshPaymentStatus(orderId, { silent: true }).catch(() => {});
+  }, 3000);
+}
+
+async function openPaymentModal(orderId) {
+  const result = await apiFetch(`/api/orders/${orderId}/pay`, { method: "POST" });
+  if (result.simulated || result.payment?.mode === "mock") {
+    await refreshRoleData();
+    render();
+    window.alert(result.message || "模拟支付成功，等待代理确认。");
+    return;
+  }
+  paymentState.orderId = orderId;
+  paymentState.orderNo = result.order?.orderNo || "";
+  paymentState.amount = result.order?.amount || "";
+  paymentState.codeUrl = result.payment?.codeUrl || "";
+  paymentState.qrCodeDataUrl = result.payment?.qrCodeDataUrl || "";
+  paymentState.expiresAt = result.payment?.expiresAt || "";
+  paymentState.tradeState = "NOTPAY";
+  syncPaymentModal();
+  paymentModal.hidden = false;
+  startPaymentPolling(orderId);
+}
+
+function availableViews() {
+  return roleViews[currentUser?.role || "student"] || roleViews.student;
+}
+
+function updateSessionUi() {
+  const views = new Set(availableViews());
+  document.querySelectorAll(".nav-link").forEach((button) => {
+    button.hidden = !views.has(button.dataset.view);
+  });
+  if (navCatalog) navCatalog.hidden = !views.has("catalogView");
+  if (navQuestionBank) navQuestionBank.hidden = !views.has("questionBankView");
+  if (navUsers) navUsers.hidden = !views.has("usersView");
+
+  const schoolText = currentUser.majorCode ? ` · ${currentUser.schoolName} ${currentUser.majorName} ${currentUser.majorCode}` : "";
+  currentUserLabel.textContent = `${currentUser.fullName || currentUser.username} · ${roleLabel(currentUser.role)}${schoolText}`;
+}
+
+function setActiveView(viewId) {
+  const allowed = availableViews();
+  if (!allowed.includes(viewId)) {
+    viewId = defaultViewForRole(currentUser?.role);
   }
   currentView = viewId;
   window.localStorage.setItem(VIEW_KEY, currentView);
@@ -1449,321 +790,1115 @@ function setActiveView(viewId) {
     button.classList.toggle("active", button.dataset.view === currentView);
   });
   const meta = viewMeta[currentView];
-  if (workspaceTitle) {
-    workspaceTitle.textContent = meta.title;
+  workspaceTitle.textContent = meta.title;
+  workspaceSubtitle.textContent = meta.subtitle;
+  workspaceModeBadge.textContent = meta.badge;
+  renderInterviewAccessState();
+  syncRouteState();
+  startLiveRefresh();
+}
+
+function fillSchoolMajorSelects() {
+  const schoolSelects = [
+    document.querySelector("#majorSchoolSelect"),
+    document.querySelector("#productSchoolSelect"),
+    document.querySelector("#newUserSchool"),
+    document.querySelector("#userFilterSchool"),
+    document.querySelector("#questionFilterSchool"),
+    questionSchool,
+    questionImportSchool,
+  ].filter(Boolean);
+  const schoolOptions = catalogState.schools.map((school) => `<option value="${school.id}">${school.name}</option>`).join("");
+  schoolSelects.forEach((selectNode) => {
+    const previousValue = selectNode.value;
+    const includeAll = selectNode.id === "userFilterSchool" || selectNode.id === "questionFilterSchool";
+    selectNode.innerHTML = `${includeAll ? `<option value="">全部学校</option>` : ""}${schoolOptions}`;
+    if ([...selectNode.options].some((option) => option.value === previousValue)) {
+      selectNode.value = previousValue;
+    }
+  });
+  syncDependentMajorSelect(document.querySelector("#productSchoolSelect"), document.querySelector("#productMajorSelect"));
+  syncDependentMajorSelect(document.querySelector("#newUserSchool"), document.querySelector("#newUserMajor"));
+  syncDependentMajorSelect(document.querySelector("#userFilterSchool"), document.querySelector("#userFilterMajor"), { includeAll: true });
+  syncDependentMajorSelect(document.querySelector("#questionFilterSchool"), document.querySelector("#questionFilterMajor"), { includeAll: true });
+  syncDependentMajorSelect(questionSchool, questionMajor);
+  syncDependentMajorSelect(questionImportSchool, questionImportMajor);
+
+  const schoolCatalogOptions = (appData.schools.length ? appData.schools : catalogState.schools)
+    .map((school) => `<option value="${school.id}">${school.name}</option>`)
+    .join("");
+  const schoolNode = document.querySelector("#majorSchoolSelect");
+  if (schoolNode) {
+    const previousValue = schoolNode.value;
+    schoolNode.innerHTML = schoolCatalogOptions;
+    if ([...schoolNode.options].some((option) => option.value === previousValue)) {
+      schoolNode.value = previousValue;
+    }
   }
-  if (workspaceSubtitle) {
-    workspaceSubtitle.textContent = meta.subtitle;
+}
+
+function syncDependentMajorSelect(schoolSelect, majorSelect, { includeAll = false } = {}) {
+  if (!schoolSelect || !majorSelect) return;
+  const majors = catalogState.majorsBySchool.get(String(schoolSelect.value)) || [];
+  const previousValue = majorSelect.value;
+  majorSelect.innerHTML = `${includeAll ? `<option value="">全部专业</option>` : ""}${majors
+    .map((major) => `<option value="${major.id}">${major.name}（${major.code}）</option>`)
+    .join("")}`;
+  if ([...majorSelect.options].some((option) => option.value === previousValue)) {
+    majorSelect.value = previousValue;
   }
-  if (workspaceModeBadge) {
-    workspaceModeBadge.textContent = meta.badge;
+}
+
+function fillQuestionStageOptions() {
+  const questionStage = document.querySelector("#questionStage");
+  const questionFilterStage = document.querySelector("#questionFilterStage");
+  const questionImportStage = document.querySelector("#questionImportStage");
+  if (questionStage) {
+    questionStage.innerHTML = stageConfigs.map((stage) => `<option value="${stage.id}">${stage.title}</option>`).join("");
   }
-  document.body.dataset.activeView = currentView;
+  if (questionImportStage) {
+    questionImportStage.innerHTML = stageConfigs.map((stage) => `<option value="${stage.id}">${stage.title}</option>`).join("");
+  }
+  if (questionFilterStage) {
+    questionFilterStage.innerHTML = [`<option value="">全部阶段</option>`, ...stageConfigs.map((stage) => `<option value="${stage.id}">${stage.title}</option>`)].join("");
+  }
+}
+
+function buildOverviewCards() {
+  if (currentUser.role === "student") {
+    const unlocked = appData.orders.filter((order) => order.status === "unlocked").length;
+    return [
+      { label: "当前身份", value: roleLabel(currentUser.role), detail: "当前登录身份为学生，可查看资料、购买订单、参加模拟面试。" },
+      { label: "报考学校", value: currentUser.schoolName || "未配置", detail: `当前账号绑定的报考学校为：${currentUser.schoolName || "未配置"}。` },
+      { label: "报考专业", value: `${currentUser.majorName || "未配置"} ${currentUser.majorCode || ""}`.trim() || "未配置", detail: `当前账号绑定的报考专业为：${`${currentUser.majorName || "未配置"} ${currentUser.majorCode || ""}`.trim() || "未配置"}。` },
+      { label: "资料包数量", value: `${appData.products.length} 个`, detail: `当前可查看 ${appData.products.length} 个资料商品，点击后可进入资料中心查看详情和购买。`, jumpView: "materialsView", jumpLabel: "去资料中心" },
+      { label: "已解锁订单", value: `${unlocked} 单`, detail: unlocked ? `当前已有 ${unlocked} 笔订单完成解锁，可直接查看完整资料。` : "当前还没有已解锁订单，完成支付并等待代理确认后会显示在这里。", jumpView: "ordersView", jumpLabel: "去订单中心" },
+      { label: "已保存模拟", value: `${appData.interviews.length} 次`, detail: hasPurchasedInterviewAccess() ? `当前账号已保存 ${appData.interviews.length} 次模拟记录。` : "购买资料并完成支付后，模拟记录功能才会开放。", jumpView: hasPurchasedInterviewAccess() ? "reportView" : "materialsView", jumpLabel: hasPurchasedInterviewAccess() ? "去报告记录" : "去购买资料" },
+    ];
+  }
+
+  if (currentUser.role === "agent") {
+    return [
+      { label: "当前身份", value: roleLabel(currentUser.role), detail: "当前登录身份为学校代理人，可管理负责专业的资料包和订单。" },
+      { label: "负责学校", value: currentUser.agentAssignment?.schoolName || currentUser.schoolName || "未配置", detail: `当前代理负责学校：${currentUser.agentAssignment?.schoolName || currentUser.schoolName || "未配置"}。` },
+      { label: "负责专业", value: `${currentUser.agentAssignment?.majorName || currentUser.majorName || ""} ${currentUser.agentAssignment?.majorCode || currentUser.majorCode || ""}`.trim() || "未配置", detail: `当前代理负责专业：${`${currentUser.agentAssignment?.majorName || currentUser.majorName || ""} ${currentUser.agentAssignment?.majorCode || currentUser.majorCode || ""}`.trim() || "未配置"}。` },
+      { label: "本专业资料包", value: `${appData.products.length} 个`, detail: `当前负责专业下共有 ${appData.products.length} 个资料商品，可在资料中心查看、编辑和管理图片。`, jumpView: "materialsView", jumpLabel: "去资料中心" },
+      { label: "注册人数", value: `${appData.agentSummary?.registeredCount || 0} 人`, detail: `当前专业下共注册 ${appData.agentSummary?.registeredCount || 0} 位学生。` },
+      { label: "支付金额", value: formatCurrency(appData.agentSummary?.paidAmount || 0), detail: Number(appData.agentSummary?.paidAmount || 0) > 0 ? `当前代理名下已支付并进入待确认/已解锁状态的订单总金额为 ${formatCurrency(appData.agentSummary?.paidAmount || 0)}。` : "当前代理名下还没有已支付成功的订单，因此支付金额为 0。", jumpView: "ordersView", jumpLabel: "去订单中心" },
+    ];
+  }
+
+  return [
+    { label: "当前身份", value: roleLabel(currentUser.role), detail: "当前登录身份为管理员，可维护学校、专业、资料商品、题库和用户。" },
+    { label: "学校数量", value: `${appData.adminSummary?.schoolCount || 0} 所`, detail: `平台当前共维护 ${appData.adminSummary?.schoolCount || 0} 所学校。`, jumpView: "catalogView", jumpLabel: "去目录管理" },
+    { label: "专业数量", value: `${appData.adminSummary?.majorCount || 0} 个`, detail: `平台当前共维护 ${appData.adminSummary?.majorCount || 0} 个专业。`, jumpView: "catalogView", jumpLabel: "去目录管理" },
+    { label: "学生数量", value: `${appData.adminSummary?.studentCount || 0} 人`, detail: `平台当前共有 ${appData.adminSummary?.studentCount || 0} 个学生账号。`, jumpView: "usersView", jumpLabel: "去用户管理" },
+    { label: "代理数量", value: `${appData.adminSummary?.agentCount || 0} 人`, detail: `平台当前共有 ${appData.adminSummary?.agentCount || 0} 个代理账号。`, jumpView: "usersView", jumpLabel: "去用户管理" },
+    { label: "成交金额", value: formatCurrency(appData.adminSummary?.paidAmount || 0), detail: `平台当前已支付成功的订单总金额为 ${formatCurrency(appData.adminSummary?.paidAmount || 0)}。`, jumpView: "ordersView", jumpLabel: "去订单中心" },
+  ];
 }
 
 function renderOverview() {
-  if (!overviewQuestionCards || !overviewStageSummary || !overviewTips) return;
-
-  const totalQuestionCount = Object.values(questionBanks).reduce((sum, items) => sum + items.length, 0);
-  const professionalCount = questionBanks.professional?.length || 0;
-  const englishCount = questionBanks.english?.length || 0;
-  const aiReady = Boolean(appState.meta.aiConfig?.baseUrl && appState.meta.aiConfig?.apiKey && appState.meta.aiConfig?.model);
-
-  overviewQuestionCards.innerHTML = [
-    { label: "题库总量", value: `${totalQuestionCount} 题` },
-    { label: "专业课题量", value: `${professionalCount} 题` },
-    { label: "英语题量", value: `${englishCount} 题` },
-    { label: "AI 状态", value: aiReady ? "已配置" : "未配置" },
-    { label: "当前身份", value: currentUser?.role === "admin" ? "管理员" : "普通用户" },
-    { label: "当前视图", value: viewMeta[currentView]?.title || "系统总览" },
-  ]
-    .map(
-      (item) => `
-        <article class="overview-mini-card">
-          <p class="stat-label">${item.label}</p>
-          <strong>${item.value}</strong>
-        </article>
-      `,
-    )
-    .join("");
-
-  const overviewTotalQuestionCount = document.querySelector("#overviewTotalQuestionCount");
-  if (overviewTotalQuestionCount) {
-    overviewTotalQuestionCount.textContent = `${totalQuestionCount} 题`;
-  }
-
-  const bankProfessionalCount = document.querySelector("#bankProfessionalCount");
-  if (bankProfessionalCount) {
-    bankProfessionalCount.textContent = `${professionalCount} 题`;
-  }
-
-  overviewStageSummary.innerHTML = stageConfigs
-    .map((stage) => {
-      const count = questionBanks[stage.id]?.length || 0;
-      return `
-        <div class="overview-stage-item">
-          <span>${stage.title}</span>
-          <span>${count} 题</span>
-        </div>
-      `;
-    })
-    .join("");
-
-  overviewTips.innerHTML = [
-    { title: "总览首页", detail: "适合先检查题库规模、登录身份和 AI 配置状态。" },
-    { title: "模拟面试", detail: "进入后可以继续使用原有抽题、评分、AI 点评和语音输入。" },
-    { title: "题库管理", detail: `当前专业课已扩到约 ${professionalCount} 题，管理员可继续按阶段增删改。` },
-    { title: "报告导出", detail: "生成报告后可复制、下载或直接打印为 PDF。" },
-  ]
-    .filter((item) => item.title !== "题库管理" || currentUser?.role === "admin")
-    .map(
-      (item) => `
-        <div class="tip-item">
-          <span>${item.title}</span>
-          <span>${item.detail}</span>
-        </div>
-      `,
-    )
-    .join("");
-}
-
-function loadState() {
-  const raw = window.localStorage.getItem(STORAGE_KEY);
-  if (!raw) {
-    return createDefaultState();
-  }
-
-  try {
-    const parsed = JSON.parse(raw);
-    parsed.stages = parsed.stages || {};
-    parsed.meta = parsed.meta || {};
-    parsed.meta.weights = { ...DEFAULT_WEIGHTS, ...(parsed.meta.weights || {}) };
-    parsed.meta.timer = {
-      elapsedMs: Number(parsed.meta.timer?.elapsedMs || 0),
-      startedAt: parsed.meta.timer?.startedAt || null,
-      running: Boolean(parsed.meta.timer?.running),
-    };
-    parsed.meta.aiConfig = { ...DEFAULT_AI_CONFIG, ...(parsed.meta.aiConfig || {}) };
-    parsed.profile = { ...createDefaultState().profile, ...(parsed.profile || {}) };
-    stageConfigs.forEach((stage) => {
-      parsed.stages[stage.id] = (parsed.stages[stage.id] || []).map((record) => normalizeRecord(record));
-    });
-    return parsed;
-  } catch (error) {
-    console.error(error);
-    return createDefaultState();
-  }
-}
-
-function saveState() {
-  appState.report = reportOutput.value;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-}
-
-function pickUniqueQuestions(pool, count, excludeIds = []) {
-  const available = pool.filter((item) => !excludeIds.includes(item.id));
-  const shuffled = [...available].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, Math.min(count, shuffled.length));
-}
-
-function ensureRecord(stageId, slotIndex) {
-  if (!appState.stages[stageId][slotIndex]) {
-    appState.stages[stageId][slotIndex] = buildQuestionRecord(stageId, questionBanks[stageId][0]);
-  }
-  return appState.stages[stageId][slotIndex];
-}
-
-function buildQuestionRecord(stageId, question) {
-  return {
-    questionId: question.id,
-    score: 3,
-    verdict: "中规中矩",
-    issues: [],
-    teacherInput: "",
-    aiWeaknesses: "",
-    aiSuggestions: "",
-  };
-}
-
-function normalizeRecord(record) {
-  const normalized = { ...record };
-  if (!normalized.teacherInput) {
-    normalized.teacherInput = [normalized.answerNotes, normalized.followupNotes, normalized.coachingNotes]
-      .filter(Boolean)
-      .join("\n");
-  }
-  normalized.issues = normalized.issues || [];
-  normalized.aiWeaknesses = normalized.aiWeaknesses || "";
-  normalized.aiSuggestions = normalized.aiSuggestions || "";
-  normalized.score = Number(normalized.score || 3);
-  normalized.verdict = normalized.verdict || "中规中矩";
-  return normalized;
-}
-
-function drawAllQuestions() {
-  stageConfigs.forEach((stage) => drawStage(stage.id));
-}
-
-function drawStage(stageId) {
-  const stageConfig = stageConfigs.find((stage) => stage.id === stageId);
-  const selected = pickUniqueQuestions(questionBanks[stageId], stageConfig.count);
-  appState.stages[stageId] = selected.map((question) => buildQuestionRecord(stageId, question));
-}
-
-function drawSingleQuestion(stageId, slotIndex) {
-  const currentStage = appState.stages[stageId] || [];
-  const currentIds = currentStage.map((item, index) => (index === slotIndex ? null : item.questionId)).filter(Boolean);
-  const [question] = pickUniqueQuestions(questionBanks[stageId], 1, currentIds);
-  if (!question) return;
-  currentStage[slotIndex] = buildQuestionRecord(stageId, question);
-  appState.stages[stageId] = currentStage;
-}
-
-function getQuestion(stageId, questionId) {
-  return questionBanks[stageId].find((item) => item.id === questionId);
-}
-
-function render() {
-  fillControls();
-  renderStages();
-  updateStats();
-  renderOverview();
-  setActiveView(currentView);
-  syncTimerUI();
-  if (!reportOutput.value) {
-    reportOutput.value = buildReport();
-  }
-}
-
-function fillControls() {
-  document.querySelector("#candidateName").value = appState.profile.candidateName || "";
-  document.querySelector("#candidateSchool").value = appState.profile.candidateSchool || "";
-  document.querySelector("#candidateMajor").value = appState.profile.candidateMajor || "";
-  document.querySelector("#candidateTarget").value = appState.profile.candidateTarget || "";
-  document.querySelector("#weightEnglish").value = String(appState.meta.weights.english ?? DEFAULT_WEIGHTS.english);
-  document.querySelector("#weightProfessional").value = String(appState.meta.weights.professional ?? DEFAULT_WEIGHTS.professional);
-  document.querySelector("#weightProject").value = String(appState.meta.weights.project ?? DEFAULT_WEIGHTS.project);
-  document.querySelector("#weightRandom").value = String(appState.meta.weights.random ?? DEFAULT_WEIGHTS.random);
-  aiBaseUrlInput.value = appState.meta.aiConfig.baseUrl || "";
-  aiModelInput.value = appState.meta.aiConfig.model || "";
-  aiApiKeyInput.value = appState.meta.aiConfig.apiKey || "";
-  reportOutput.value = appState.report || "";
-  updateAiConfigStatus();
-}
-
-function renderStages() {
-  const stageTemplate = document.querySelector("#stageTemplate");
-  const questionTemplate = document.querySelector("#questionTemplate");
-  stagesRoot.innerHTML = "";
-
-  stageConfigs.forEach((stage) => {
-    const stageNode = stageTemplate.content.firstElementChild.cloneNode(true);
-    stageNode.dataset.stageId = stage.id;
-    stageNode.querySelector(".stage-index").textContent = stage.index;
-    stageNode.querySelector("h3").textContent = stage.title;
-    stageNode.querySelector(".stage-description").textContent = stage.description;
-
-    const questionsGrid = stageNode.querySelector(".questions-grid");
-    const records = appState.stages[stage.id];
-    if (!records.length) {
-      drawStage(stage.id);
-    }
-
-    appState.stages[stage.id].forEach((record, slotIndex) => {
-      const question = getQuestion(stage.id, record.questionId);
-      const questionNode = questionTemplate.content.firstElementChild.cloneNode(true);
-      questionNode.dataset.stageId = stage.id;
-      questionNode.dataset.slotIndex = String(slotIndex);
-      questionNode.querySelector(".stage-badge").textContent = `Q${slotIndex + 1}`;
-      questionNode.querySelector(".category-badge").textContent = question.category;
-      questionNode.querySelector(".question-title").textContent = question.question;
-      questionNode.querySelector(".question-subtitle").textContent = question.subtitle;
-      questionNode.querySelector(".answer-content").textContent = question.answer;
-      const speakButton = questionNode.querySelector(".speak-question-btn");
-      const speechKey = `${stage.id}-${slotIndex}`;
-      speakButton.dataset.speechKey = speechKey;
-      if (stage.id === "english") {
-        speakButton.hidden = false;
-        speakButton.textContent = activeSpeechKey === speechKey ? "停止朗读" : "朗读题目";
-      }
-
-      const scoreInput = questionNode.querySelector(".score-input");
-      scoreInput.value = String(record.score);
-      questionNode.querySelector(".score-value").textContent = `${record.score} / 5`;
-      questionNode.querySelector(".verdict-select").value = record.verdict;
-      questionNode.querySelector(".teacher-input").value = getTeacherInput(record);
-      questionNode.querySelector(".ai-weaknesses").value = record.aiWeaknesses || "";
-      questionNode.querySelector(".ai-suggestions").value = record.aiSuggestions || "";
-      const enrichButton = questionNode.querySelector(".ai-enrich-btn");
-      const voiceButton = questionNode.querySelector(".voice-input-btn");
-      const voiceStatus = questionNode.querySelector(".voice-status");
-      const requestKey = `${stage.id}-${slotIndex}`;
-      if (activeAiRequestKey === requestKey) {
-        enrichButton.textContent = "整理中...";
-        enrichButton.disabled = true;
-      }
-      if (activeDictationKey === requestKey) {
-        voiceButton.textContent = "停止录音";
-        voiceStatus.textContent = "正在语音输入...";
-        voiceStatus.classList.add("recording");
-      }
-
-      const issueBox = questionNode.querySelector(".issue-tags");
-      stage.issueTags.forEach((issue) => {
-        const tag = document.createElement("label");
-        tag.className = "issue-tag";
-        const checked = record.issues.includes(issue) ? "checked" : "";
-        tag.innerHTML = `
-          <input type="checkbox" value="${issue}" ${checked} />
-          <span>${issue}</span>
-        `;
-        issueBox.appendChild(tag);
-      });
-
-      questionsGrid.appendChild(questionNode);
-    });
-
-    stagesRoot.appendChild(stageNode);
-  });
-}
-
-function updateStats() {
-  const allRecords = stageConfigs.flatMap((stage) => (appState.stages[stage.id] || []).map((record) => ({ stage, record })));
-  const totalQuestions = allRecords.length;
-  const averageScore =
-    totalQuestions > 0
-      ? (allRecords.reduce((sum, item) => sum + Number(item.record.score || 0), 0) / totalQuestions).toFixed(1)
-      : "0.0";
-  const issueCount = allRecords.reduce((sum, item) => sum + item.record.issues.length, 0);
-  const dangerousCount = allRecords.filter((item) => item.record.verdict === "危险").length;
-  const weighted = computeWeightedScore();
-
-  const cards = [
-    { label: "当前考生", value: appState.profile.candidateName?.trim() || "未填写" },
-    { label: "已评题目", value: `${totalQuestions} 题` },
-    { label: "平均得分", value: `${averageScore} / 5` },
-    { label: "加权总分", value: `${weighted.score.toFixed(1)} / 100` },
-    { label: "危险项 / 问题标签", value: `${dangerousCount} / ${issueCount}` },
-  ];
-
+  const cards = buildOverviewCards();
   statsRow.innerHTML = cards
     .map(
       (card) => `
+        <button class="stat-card overview-stat-card" type="button" data-label="${escapeHtml(card.label)}" data-detail="${escapeHtml(card.detail || "")}" data-jump-view="${escapeHtml(card.jumpView || "")}" data-jump-label="${escapeHtml(card.jumpLabel || "")}">
+          <p class="stat-label">${escapeHtml(card.label)}</p>
+          <p class="stat-value">${escapeHtml(card.value)}</p>
+        </button>
+      `,
+    )
+    .join("");
+
+  const quickViewIds =
+    currentUser.role === "student"
+      ? hasPurchasedInterviewAccess()
+        ? ["materialsView", "ordersView", "interviewView", "reportView"]
+        : ["materialsView", "ordersView"]
+      : availableViews().filter((viewId) => viewId !== "overviewView").slice(0, 6);
+  const links = quickViewIds
+    .map(
+      (viewId) => `
+        <button class="quick-entry-card" data-jump-view="${viewId}" type="button">
+          <strong>${escapeHtml(viewMeta[viewId].title)}</strong>
+          <span>${escapeHtml(viewMeta[viewId].subtitle)}</span>
+        </button>
+      `,
+    )
+    .join("");
+  overviewQuickLinks.innerHTML = links;
+
+  const tips = [];
+  if (currentUser.role === "student") {
+    tips.push("优先从资料中心进入购买流程：先看资料详情，再创建订单并完成支付。");
+    tips.push("支付成功后，订单会先进入“待代理确认”，确认后完整资料图自动开放。");
+    tips.push(hasPurchasedInterviewAccess() ? "模拟面试和报告记录会保存在当前账号下，方便复盘。" : "购买资料并完成支付后，模拟面试与报告功能会自动开放。");
+  } else if (currentUser.role === "agent") {
+    tips.push("代理人只管理自己绑定学校专业的资料和订单，权限边界固定到专业维度。");
+    tips.push("资料中心可以编辑资料包描述、价格、状态并继续上传预览图或已购可见图。");
+    tips.push("订单中心里支付成功的订单需要由代理确认，确认后学生才能看到全量资料。");
+  } else {
+    tips.push("管理员统一维护学校、专业代码、资料商品、用户角色和全平台订单。");
+    tips.push("学校、专业、商品是一整套目录关系，建议先建学校，再建专业，再建资料商品。");
+    tips.push("题库管理继续保留，可作为平台的模拟面试服务能力。");
+  }
+  overviewTips.innerHTML = tips
+    .map(
+      (tip) => `
+        <div class="tip-item">
+          <span>${escapeHtml(tip)}</span>
+        </div>
+      `,
+    )
+    .join("");
+}
+
+function renderInterviewAccessState() {
+  const locked = currentUser.role === "student" && !hasPurchasedInterviewAccess();
+  if (interviewLockedPanel) interviewLockedPanel.hidden = !locked;
+  if (controlPanel) controlPanel.hidden = locked;
+  if (stagePanel) stagePanel.hidden = locked;
+  if (reportLockedPanel) reportLockedPanel.hidden = !locked;
+  if (reportPanel) reportPanel.hidden = locked;
+
+  const interviewActions = document.querySelector('[data-action-view="interviewView"]');
+  const reportActions = document.querySelector('[data-action-view="reportView"]');
+  if (interviewActions && currentView === "interviewView") {
+    interviewActions.hidden = locked;
+  }
+  if (reportActions && currentView === "reportView") {
+    reportActions.hidden = locked;
+  }
+  const overviewInterviewButton = document.querySelector('[data-action-view="overviewView"] [data-jump-view="interviewView"]');
+  if (overviewInterviewButton) {
+    overviewInterviewButton.hidden = locked;
+  }
+}
+
+function closeOverviewDetailModal() {
+  if (overviewDetailModal) overviewDetailModal.hidden = true;
+}
+
+function openOverviewDetailModal({ label, detail, jumpView, jumpLabel }) {
+  if (!overviewDetailModal || !overviewDetailContent) return;
+  document.querySelector("#overviewDetailTitle").textContent = label || "卡片详情";
+  overviewDetailContent.innerHTML = `
+    <div class="manage-products-shell">
+      <p class="user-meta">${escapeHtml(detail || "暂无详细说明。")}</p>
+      ${jumpView ? `<div class="access-gate-actions"><button class="primary-btn" data-jump-view="${escapeHtml(jumpView)}" type="button">${escapeHtml(jumpLabel || "前往对应页面")}</button></div>` : ""}
+    </div>
+  `;
+  overviewDetailModal.hidden = false;
+}
+
+function normalizeList(items) {
+  return Array.isArray(items) ? items.filter(Boolean) : [];
+}
+
+function listToTextarea(items) {
+  return normalizeList(items).join("\n");
+}
+
+function faqToTextarea(items) {
+  return (Array.isArray(items) ? items : [])
+    .map((item) => `${item.question || ""} | ${item.answer || ""}`.trim())
+    .join("\n");
+}
+
+function parseListTextarea(value) {
+  return String(value || "")
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function parseFaqTextarea(value) {
+  return String(value || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [question, ...answerParts] = line.split("|");
+      return {
+        question: (question || "").trim(),
+        answer: answerParts.join("|").trim(),
+      };
+    })
+    .filter((item) => item.question || item.answer);
+}
+
+function getOrderForProduct(productId) {
+  return appData.orders.find((item) => String(item.productId) === String(productId)) || null;
+}
+
+function getOrderById(orderId) {
+  return appData.orders.find((item) => String(item.id) === String(orderId)) || null;
+}
+
+function getProductById(productId) {
+  const candidates = [...(Array.isArray(appData.products) ? appData.products : []), ...(Array.isArray(appData.adminProducts) ? appData.adminProducts : [])];
+  return candidates.find((item) => String(item.id) === String(productId)) || null;
+}
+
+function syncSelectedEntities() {
+  const routeState = readRouteState();
+  if (routeState.productId) {
+    selectedProductId = String(routeState.productId);
+  }
+  if (routeState.orderId) {
+    selectedOrderId = String(routeState.orderId);
+  }
+
+  if (selectedOrderId) {
+    const linkedOrder = getOrderById(selectedOrderId);
+    if (!linkedOrder) {
+      selectedOrderId = null;
+    } else if (linkedOrder.productId) {
+      selectedProductId = String(linkedOrder.productId);
+    }
+  }
+
+  const currentProducts = currentUser?.role === "admin" ? appData.adminProducts : appData.products;
+  if (selectedProductId && currentProducts.length && !currentProducts.some((item) => String(item.id) === String(selectedProductId))) {
+    selectedProductId = null;
+  }
+
+  if (!selectedOrderId && selectedProductId) {
+    const linkedOrder = getOrderForProduct(selectedProductId);
+    if (linkedOrder) {
+      selectedOrderId = String(linkedOrder.id);
+    }
+  }
+}
+
+function selectProduct(productId, { linkOrder = true } = {}) {
+  selectedProductId = productId ? String(productId) : null;
+  if (linkOrder) {
+    const linkedOrder = getOrderForProduct(selectedProductId);
+    selectedOrderId = linkedOrder ? String(linkedOrder.id) : null;
+  }
+  syncRouteState();
+}
+
+function selectOrder(orderId, { linkProduct = true } = {}) {
+  selectedOrderId = orderId ? String(orderId) : null;
+  const linkedOrder = getOrderById(selectedOrderId);
+  if (!linkedOrder) {
+    selectedOrderId = null;
+  } else if (linkProduct && linkedOrder.productId) {
+    selectedProductId = String(linkedOrder.productId);
+  }
+  syncRouteState();
+}
+
+function resolveProductTargetView() {
+  return "materialsView";
+}
+
+function openLinkedProduct(productId, { orderId = null } = {}) {
+  selectProduct(productId, { linkOrder: !orderId });
+  if (orderId) {
+    selectOrder(orderId, { linkProduct: true });
+  }
+  if (currentUser.role === "admin") {
+    editingCatalogProductId = Number(productId);
+  }
+  setActiveView(resolveProductTargetView());
+  render();
+}
+
+function openLinkedOrder(orderId) {
+  selectOrder(orderId, { linkProduct: true });
+  setActiveView("ordersView");
+  render();
+}
+
+function resolveProductStatusLabel(product, role = currentUser.role) {
+  if (role === "student") {
+    const order = getOrderForProduct(product.id);
+    return order ? orderStatusLabel(order.status) : "可购买";
+  }
+  return productReviewStatusLabel(product.status);
+}
+
+function resolveStudentPurchaseHint(order) {
+  if (!order) return "可先查看详情，确认后创建订单并支付。";
+  if (order.status === "pending_payment") return "订单已创建，下一步直接完成支付。";
+  if (order.status === "paid_pending_agent") return "已支付成功，等待代理确认后解锁完整资料。";
+  if (order.status === "unlocked") return "这份资料已经解锁，可以直接查看完整内容。";
+  if (order.status === "closed") return "订单已关闭，可重新下单。";
+  if (order.status === "refunded") return "该订单已退款，如需继续查看可重新下单。";
+  return "查看当前资料状态。";
+}
+
+function resolveStudentCardAction(order) {
+  if (!order) return "立即购买";
+  if (order.status === "pending_payment") return "继续支付";
+  if (order.status === "paid_pending_agent") return "等待确认";
+  if (order.status === "unlocked") return "已解锁";
+  return "重新下单";
+}
+
+function trimPreviewText(value, maxLength = 46) {
+  const normalized = String(value || "").trim();
+  if (!normalized) return "";
+  return normalized.length > maxLength ? `${normalized.slice(0, maxLength)}...` : normalized;
+}
+
+function buildAssetSummary(product) {
+  const previewCount = Number(product.previewCount || 0);
+  const paidCount = Number(product.paidCount || 0);
+  const segments = [];
+  if (product.coverUrl) segments.push("已设封面");
+  if (previewCount > 0) segments.push(`预览图 ${previewCount} 张`);
+  if (paidCount > 0) segments.push(`已购图 ${paidCount} 张`);
+  return segments.length ? segments.join(" · ") : "暂未上传预览图片";
+}
+
+function buildStudentMaterialCard(product, selected) {
+  const highlights = normalizeList(product.sellingPoints).slice(0, 2);
+  const order = getOrderForProduct(product.id);
+  let primaryAction = `<button class="primary-btn create-order-btn" type="button" data-product-id="${product.id}">立即购买</button>`;
+  if (order?.status === "pending_payment") {
+    primaryAction = `<button class="primary-btn pay-order-btn" type="button" data-order-id="${order.id}">立即支付</button>`;
+  } else if (order?.status === "paid_pending_agent") {
+    primaryAction = `<button class="secondary-btn" type="button" disabled>等待代理确认</button>`;
+  } else if (order?.status === "unlocked") {
+    primaryAction = `<button class="secondary-btn view-linked-order-btn" type="button" data-order-id="${order.id}">查看订单</button>`;
+  }
+  return `
+    <article class="material-list-card student-material-card ${selected ? "selected" : ""}">
+      <div class="material-card-trigger">
+        <div class="material-card-cover">
+          ${product.coverUrl ? `<img src="${product.coverUrl}" alt="${escapeHtml(product.title)}" />` : `<div class="material-cover-placeholder">复试资料</div>`}
+        </div>
+        <div class="material-card-body">
+          <div class="user-item-head">
+            <strong>${escapeHtml(product.title)}</strong>
+            <span class="badge category-badge">${escapeHtml(resolveProductStatusLabel(product, "student"))}</span>
+          </div>
+          <p class="user-meta">${escapeHtml(product.schoolName || "")} · ${escapeHtml(product.majorName || "")} ${escapeHtml(product.majorCode || "")}</p>
+          <p class="material-subtitle">${escapeHtml(product.subtitle || product.description || "")}</p>
+          <div class="material-mini-points">
+            ${highlights.length ? highlights.map((point) => `<span>${escapeHtml(point)}</span>`).join("") : `<span>资料卡片</span>`}
+          </div>
+          <p class="material-supporting-note">适宜人群：${escapeHtml(trimPreviewText(product.targetStudents || "当前学校专业考生"))}</p>
+          <p class="material-supporting-note">${escapeHtml(buildAssetSummary(product))}</p>
+          <div class="material-card-footer">
+            <strong>${formatCurrency(product.price)}</strong>
+            <span>${escapeHtml(resolveStudentCardAction(order))}</span>
+          </div>
+        </div>
+      </div>
+      <div class="student-material-card-actions">
+        <button class="ghost-btn preview-material-btn" type="button" data-product-id="${product.id}">查看预览</button>
+        ${primaryAction}
+        ${order ? `<button class="ghost-btn view-linked-order-btn" type="button" data-order-id="${order.id}">查看订单</button>` : ""}
+      </div>
+    </article>
+  `;
+}
+
+function buildProductActionButtons(product, order, role = currentUser.role) {
+  if (role !== "student") return "";
+  let actionButton = `<button class="primary-btn create-order-btn" type="button" data-product-id="${product.id}">创建订单</button>`;
+  if (order) {
+    if (order.status === "pending_payment") {
+      actionButton = `<button class="primary-btn pay-order-btn" type="button" data-order-id="${order.id}">立即支付</button>`;
+    } else if (order.status === "paid_pending_agent") {
+      actionButton = `<button class="secondary-btn" type="button" disabled>等待代理确认</button>`;
+    } else if (order.status === "unlocked") {
+      actionButton = `<button class="secondary-btn" type="button" disabled>已解锁完整资料</button>`;
+    } else {
+      actionButton = `<button class="ghost-btn create-order-btn" type="button" data-product-id="${product.id}">重新下单</button>`;
+    }
+  }
+  return `
+    <div class="material-actions">
+      ${actionButton}
+      ${order ? `<button class="secondary-btn view-linked-order-btn" type="button" data-order-id="${order.id}">查看订单</button>` : ""}
+      <button class="ghost-btn bind-wechat-btn" type="button">${currentUser.wechatBound ? "已绑定微信" : "绑定微信（可选）"}</button>
+    </div>
+  `;
+}
+
+function buildAssetGrid(assets) {
+  return normalizeList(assets)
+    .map(
+      (asset) => `
+        <figure class="asset-preview">
+          <img src="${asset.assetUrl}" alt="${escapeHtml(asset.title)}" />
+          <figcaption>${escapeHtml(asset.title)} · ${asset.assetType === "paid" ? "已购可见" : "预览图"}</figcaption>
+        </figure>
+      `,
+    )
+    .join("");
+}
+
+function buildProductDetail(product, { role = currentUser.role, includeActions = true } = {}) {
+  const assets = productAssetsCache.get(String(product.id)) || [];
+  const order = getOrderForProduct(product.id);
+  const points = normalizeList(product.sellingPoints);
+  const outline = normalizeList(product.materialOutline);
+  const services = normalizeList(product.serviceNotes);
+  const faqs = Array.isArray(product.faqItems) ? product.faqItems : [];
+  return `
+    <article class="product-detail-sheet">
+      <div class="product-hero">
+        <div class="product-hero-cover">
+          ${product.coverUrl ? `<img src="${product.coverUrl}" alt="${escapeHtml(product.title)}" />` : `<div class="material-cover-placeholder large">复试资料</div>`}
+        </div>
+        <div class="product-hero-content">
+          <div class="product-hero-top">
+            <div>
+              <p class="eyebrow">Material Detail</p>
+              <h3>${escapeHtml(product.title)}</h3>
+              <p class="user-meta">${escapeHtml(product.schoolName || "")} · ${escapeHtml(product.majorName || "")} ${escapeHtml(product.majorCode || "")}</p>
+            </div>
+            <span class="badge stage-badge">${escapeHtml(resolveProductStatusLabel(product, role))}</span>
+          </div>
+          <p class="product-lead">${escapeHtml(product.subtitle || product.description || "")}</p>
+          <div class="product-meta-row">
+            <strong class="product-price">${formatCurrency(product.price)}</strong>
+            <span>当前状态：${escapeHtml(resolveProductStatusLabel(product, role))}</span>
+          </div>
+          ${
+            role === "student"
+              ? `
+                <div class="material-purchase-panel">
+                  <div>
+                    <p class="eyebrow">Purchase Flow</p>
+                    <strong>购买资料优先</strong>
+                    <p class="user-meta">${escapeHtml(resolveStudentPurchaseHint(order))}</p>
+                  </div>
+                  <div class="purchase-panel-meta">
+                    <span>价格：${formatCurrency(product.price)}</span>
+                    <span>订单状态：${escapeHtml(resolveProductStatusLabel(product, role))}</span>
+                  </div>
+                </div>
+              `
+              : ""
+          }
+          ${includeActions ? buildProductActionButtons(product, order, role) : ""}
+        </div>
+      </div>
+      <div class="detail-module-grid">
+        <section class="detail-module">
+          <h4>商品简介</h4>
+          <p>${escapeHtml(product.description || "暂无商品简介。")}</p>
+        </section>
+        <section class="detail-module">
+          <h4>核心卖点</h4>
+          ${points.length ? `<ul>${points.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : `<p>暂无核心卖点说明。</p>`}
+        </section>
+        <section class="detail-module">
+          <h4>适合人群</h4>
+          <p>${escapeHtml(product.targetStudents || "暂无适合人群说明。")}</p>
+        </section>
+        <section class="detail-module">
+          <h4>资料目录</h4>
+          ${outline.length ? `<ol>${outline.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol>` : `<p>暂无资料目录说明。</p>`}
+        </section>
+        <section class="detail-module">
+          <h4>服务说明</h4>
+          ${services.length ? `<ul>${services.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : `<p>暂无服务说明。</p>`}
+        </section>
+        <section class="detail-module">
+          <h4>常见问题</h4>
+          ${
+            faqs.length
+              ? faqs
+                  .map(
+                    (item) => `
+                      <div class="faq-item">
+                        <strong>${escapeHtml(item.question || "问题")}</strong>
+                        <p>${escapeHtml(item.answer || "暂无答案。")}</p>
+                      </div>
+                    `,
+                  )
+                  .join("")
+              : `<p>暂无常见问题。</p>`
+          }
+        </section>
+      </div>
+      <section class="detail-module">
+        <h4>资料预览</h4>
+        <div class="asset-grid">${buildAssetGrid(assets) || `<p class="user-meta">暂无图片。</p>`}</div>
+      </section>
+    </article>
+  `;
+}
+
+function renderStudentMaterials() {
+  if (!appData.products.length) {
+    studentMaterialPanel.innerHTML = `<p class="user-meta">当前学校专业还没有通过审核的资料卡片。</p>`;
+    return;
+  }
+  if (!selectedProductId || !appData.products.some((item) => String(item.id) === String(selectedProductId))) {
+    selectedProductId = String(appData.products[0].id);
+  }
+  studentMaterialPanel.innerHTML = `
+    <div class="manage-products-shell">
+      <div class="editor-pane-head">
+        <div>
+          <p class="eyebrow">Material Catalog</p>
+          <h3>复试资料卡片</h3>
+        </div>
+        <p class="manage-panel-note">这里只展示已通过审核的资料卡片，购买和查看订单都直接在卡片上完成。</p>
+      </div>
+      <div class="manage-product-grid student-material-grid">
+        ${appData.products.map((product) => buildStudentMaterialCard(product, String(product.id) === String(selectedProductId))).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderAgentAssetList(productId) {
+  const assets = productAssetsCache.get(String(productId)) || [];
+  const product = getManageProductById(productId);
+  const coverAssetId = String(product?.coverAssetId || "");
+  if (!manageAssetList) return;
+  manageAssetList.innerHTML = assets.length
+    ? assets
+        .map(
+          (asset) => `
+            <article class="asset-admin-item">
+              <img src="${asset.assetUrl}" alt="${escapeHtml(asset.title)}" />
+              <div>
+                <strong>${escapeHtml(asset.title)}</strong>
+                <p class="user-meta">${asset.assetType === "paid" ? "已购可见图" : "预览图"}${String(asset.id) === coverAssetId ? " · 当前封面" : ""}</p>
+              </div>
+              <div class="asset-admin-actions">
+                ${asset.assetType === "preview" ? (String(asset.id) === coverAssetId ? `<span class="badge category-badge">当前封面</span>` : `<button class="ghost-btn set-cover-asset-btn" type="button" data-asset-id="${asset.id}">设为封面</button>`) : ""}
+                <button class="ghost-btn delete-asset-btn" type="button" data-asset-id="${asset.id}">删除</button>
+              </div>
+            </article>
+          `,
+        )
+        .join("")
+    : `<p class="user-meta">当前还没有上传图片。</p>`;
+}
+
+function resolveAgentReviewHint(product) {
+  if (product.status === "pending_review") return "资料已提交审核，等待管理员处理";
+  if (product.status === "approved") return "资料已审核通过，学生端可见";
+  if (product.status === "rejected") return product.reviewComment ? `已驳回：${product.reviewComment}` : "资料已驳回，请修改后重新提交";
+  if (product.status === "archived") return "资料已归档，学生端不可见";
+  return "当前为草稿，可继续编辑后提交审核";
+}
+
+function buildManagementProductCard(product) {
+  const roleTag = `${product.schoolName} · ${product.majorName} ${product.majorCode}`;
+  const uploader = product.uploaderName || product.uploaderUsername || "待认领";
+  const reviewer = product.reviewerName || product.reviewerUsername || "暂无";
+  const statusLabel = productReviewStatusLabel(product.status);
+  const statusClass = productReviewStatusClass(product.status);
+  return `
+    <article class="manage-product-card ${String(product.id) === String(selectedProductId) ? "selected" : ""}">
+      <div class="manage-product-cover">
+        ${product.coverUrl ? `<img src="${product.coverUrl}" alt="${escapeHtml(product.title)}" />` : `<div class="material-cover-placeholder">复试资料</div>`}
+      </div>
+      <div class="manage-product-body">
+        <div class="user-item-head">
+          <strong>${escapeHtml(product.title)}</strong>
+          <span class="badge category-badge ${statusClass}">${escapeHtml(statusLabel)}</span>
+        </div>
+        <p class="user-meta">${escapeHtml(roleTag)}</p>
+        <p class="material-subtitle">${escapeHtml(product.subtitle || product.description || "")}</p>
+        <p class="material-supporting-note">适宜人群：${escapeHtml(trimPreviewText(product.targetStudents || "当前学校专业考生"))}</p>
+        <p class="material-supporting-note">${escapeHtml(buildAssetSummary(product))}</p>
+        <div class="manage-product-meta">
+          <span>${formatCurrency(product.price)}</span>
+          <span>${escapeHtml(currentUser.role === "admin" ? `上传代理：${uploader}` : resolveAgentReviewHint(product))}</span>
+          ${currentUser.role === "admin" ? `<span>提交时间：${escapeHtml(formatOrderTime(product.submittedAt))}</span>` : ""}
+          ${currentUser.role === "admin" ? `<span>审核人：${escapeHtml(reviewer)}</span>` : ""}
+        </div>
+        ${product.reviewComment ? `<div class="manage-review-inline ${statusClass}">${escapeHtml(product.reviewComment)}</div>` : ""}
+      <div class="manage-product-actions">
+          <button class="secondary-btn manage-edit-btn" type="button" data-product-id="${product.id}">编辑资料</button>
+          ${currentUser.role === "agent" && product.status !== "pending_review" ? `<button class="secondary-btn manage-submit-btn" type="button" data-product-id="${product.id}">提交审核</button>` : ""}
+          <button class="ghost-btn manage-assets-btn" type="button" data-product-id="${product.id}">管理图片</button>
+          ${currentUser.role === "admin" && product.status === "rejected" ? `<button class="ghost-btn manage-delete-btn" type="button" data-product-id="${product.id}">删除资料</button>` : ""}
+          ${currentUser.role === "agent" && product.status !== "archived" ? `<button class="ghost-btn manage-archive-btn" type="button" data-product-id="${product.id}">归档资料</button>` : ""}
+          ${currentUser.role === "agent" ? `<button class="ghost-btn manage-delete-btn" type="button" data-product-id="${product.id}">删除资料</button>` : ""}
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderManagementMaterials() {
+  const products = [...(currentUser.role === "admin" ? appData.adminProducts : appData.products)];
+  if (currentUser.role === "admin") {
+    const priority = {
+      pending_review: 0,
+      rejected: 1,
+      draft: 2,
+      approved: 3,
+      archived: 4,
+    };
+    products.sort((a, b) => {
+      const score = (priority[a.status] ?? 99) - (priority[b.status] ?? 99);
+      if (score !== 0) return score;
+      return String(a.title || "").localeCompare(String(b.title || ""), "zh-CN");
+    });
+  }
+  if (!managementMaterialPanel) return;
+  managementMaterialPanel.hidden = false;
+  const createAction =
+    currentUser.role === "agent"
+      ? `<button class="primary-btn manage-create-btn" type="button">新增资料</button>`
+      : `<div class="manage-panel-note">管理员在这里查看代理上传情况并完成审核。</div>`;
+  managementMaterialPanel.innerHTML = `
+    <div class="manage-products-shell">
+      <div class="editor-pane-head">
+        <div>
+          <p class="eyebrow">${currentUser.role === "admin" ? "Product Workspace" : "Agent Workspace"}</p>
+          <h3>${currentUser.role === "admin" ? "商品卡片管理" : "资料卡片管理"}</h3>
+        </div>
+        ${createAction}
+      </div>
+      <div class="manage-product-grid">
+        ${
+          products.length
+            ? products.map((product) => buildManagementProductCard(product)).join("")
+            : `<div class="tip-item"><span>${currentUser.role === "agent" ? "当前还没有资料卡片，先新建一条并提交审核。" : "当前还没有代理上传资料。"}</span></div>`
+        }
+      </div>
+    </div>
+  `;
+}
+
+function renderMaterials() {
+  if (currentUser.role === "student") {
+    studentMaterialPanel.hidden = false;
+    managementMaterialPanel.hidden = true;
+    renderStudentMaterials();
+    return;
+  }
+
+  if (currentUser.role === "agent" || currentUser.role === "admin") {
+    studentMaterialPanel.hidden = true;
+    renderManagementMaterials();
+    return;
+  }
+
+  studentMaterialPanel.hidden = false;
+  managementMaterialPanel.hidden = true;
+  studentMaterialPanel.innerHTML = `
+    <div class="tip-item">
+      <span>管理员不在这里直接维护商品，请切换到“学校专业与商品”页统一管理目录与资料包。</span>
+    </div>
+  `;
+}
+
+function formatOrderTime(value) {
+  if (!value) return "未记录";
+  return new Date(value).toLocaleString("zh-CN", { hour12: false });
+}
+
+function describeOrderStage(order) {
+  if (order.status === "pending_payment") return "订单已创建，待学生完成支付。";
+  if (order.status === "paid_pending_agent") return "支付已成功，当前等待代理确认后解锁资料。";
+  if (order.status === "unlocked") return "订单已完成，资料已向学生解锁。";
+  if (order.status === "closed") return "订单已关闭。";
+  if (order.status === "refunded") return "订单已退款。";
+  return "订单状态更新中。";
+}
+
+function buildOrderActions(order) {
+  if (currentUser.role === "student") {
+    if (order.status === "pending_payment") {
+      return `<div class="question-item-actions order-card-actions"><button class="primary-btn pay-order-btn" type="button" data-order-id="${order.id}">立即支付</button></div>`;
+    }
+    if (order.status === "paid_pending_agent") {
+      return `<div class="question-item-actions order-card-actions"><button class="secondary-btn" type="button" disabled>等待代理确认</button></div>`;
+    }
+    if (order.status === "unlocked") {
+      return `<div class="question-item-actions order-card-actions"><button class="secondary-btn" type="button" disabled>已解锁</button></div>`;
+    }
+    return "";
+  }
+  const actions = [];
+  const viewLabel = "查看资料包";
+  actions.push(
+    `<button class="secondary-btn view-order-product-btn" type="button" data-product-id="${order.productId}" data-order-id="${order.id}">${viewLabel}</button>`,
+  );
+
+  if (currentUser.role === "agent" && order.status === "paid_pending_agent") {
+    actions.unshift(`<button class="primary-btn confirm-order-btn" type="button" data-order-id="${order.id}">确认解锁</button>`);
+  }
+
+  return `<div class="question-item-actions order-card-actions">${actions.join("")}</div>`;
+}
+
+function buildStudentOrderCard(order, selected) {
+  const product = getProductById(order.productId) || {};
+  const highlights = normalizeList(product.sellingPoints).slice(0, 2);
+  return `
+    <article class="material-list-card order-item student-order-card ${selected ? "selected" : ""}" data-order-id="${order.id}">
+      <button class="material-card-trigger student-order-trigger" type="button" data-order-id="${order.id}">
+        <div class="material-card-cover">
+          ${
+            product.coverUrl
+              ? `<img src="${product.coverUrl}" alt="${escapeHtml(order.productTitle || product.title || "复试资料")}" />`
+              : `<div class="material-cover-placeholder">复试资料</div>`
+          }
+        </div>
+        <div class="material-card-body">
+          <div class="user-item-head">
+            <strong>${escapeHtml(order.productTitle || product.title || "资料商品")}</strong>
+            <span class="badge category-badge">${escapeHtml(orderStatusLabel(order.status))}</span>
+          </div>
+          <p class="user-meta">${escapeHtml(order.schoolName || product.schoolName || "")} · ${escapeHtml(order.majorName || product.majorName || "")} ${escapeHtml(order.majorCode || product.majorCode || "")}</p>
+          <p class="material-subtitle">${escapeHtml(product.subtitle || product.description || "查看当前资料的购买状态与解锁进度。")}</p>
+          <div class="material-mini-points">
+            ${highlights.length ? highlights.map((point) => `<span>${escapeHtml(point)}</span>`).join("") : `<span>${escapeHtml(describeOrderStage(order))}</span>`}
+          </div>
+          <div class="student-order-meta-row">
+            <span>订单号：${escapeHtml(order.orderNo || "")}</span>
+            <span>${formatCurrency(order.amount)}</span>
+          </div>
+        </div>
+      </button>
+      <div class="student-order-card-bottom">
+        <p class="user-meta order-context-note">${escapeHtml(describeOrderStage(order))}</p>
+        <div class="student-order-facts">
+          <span>创建：${escapeHtml(formatOrderTime(order.createdAt))}</span>
+          <span>支付：${escapeHtml(formatOrderTime(order.paidAt))}</span>
+          <span>解锁：${escapeHtml(formatOrderTime(order.unlockedAt))}</span>
+        </div>
+        ${buildOrderActions(order)}
+      </div>
+    </article>
+  `;
+}
+
+function renderOrders() {
+  const rows = appData.orders || [];
+  if (!rows.length) {
+    selectedOrderId = null;
+    syncRouteState();
+  }
+  let summaryCards = [];
+  if (currentUser.role === "student") {
+    summaryCards = [
+      { label: "订单数", value: `${rows.length} 单` },
+      { label: "已解锁", value: `${rows.filter((item) => item.status === "unlocked").length} 单` },
+      { label: "待支付", value: `${rows.filter((item) => item.status === "pending_payment").length} 单` },
+    ];
+  } else if (currentUser.role === "agent") {
+    summaryCards = [
+      { label: "订单数", value: `${rows.length} 单` },
+      { label: "待确认", value: `${rows.filter((item) => item.status === "paid_pending_agent").length} 单` },
+      { label: "已解锁", value: `${rows.filter((item) => item.status === "unlocked").length} 单` },
+      { label: "成交金额", value: formatCurrency(appData.agentSummary?.paidAmount || 0) },
+    ];
+  } else {
+    summaryCards = [
+      { label: "订单数", value: `${rows.length} 单` },
+      { label: "待确认", value: `${rows.filter((item) => item.status === "paid_pending_agent").length} 单` },
+      { label: "已解锁", value: `${rows.filter((item) => item.status === "unlocked").length} 单` },
+      { label: "成交金额", value: formatCurrency(rows.filter((item) => ["paid_pending_agent", "unlocked"].includes(item.status)).reduce((sum, item) => sum + Number(item.amount || 0), 0)) },
+    ];
+  }
+
+  ordersSummary.innerHTML = summaryCards
+    .map(
+      (card) => `
         <article class="stat-card">
-          <p class="stat-label">${card.label}</p>
-          <p class="stat-value">${card.value}</p>
+          <p class="stat-label">${escapeHtml(card.label)}</p>
+          <p class="stat-value">${escapeHtml(card.value)}</p>
         </article>
       `,
     )
     .join("");
 
-  weightTotal.textContent = String(weighted.totalWeight);
-  weightedScore.textContent = `${weighted.score.toFixed(1)} / 100`;
-  weightHint.textContent = weighted.totalWeight === 100 ? "当前权重正常" : `当前合计 ${weighted.totalWeight}，系统已自动归一化`;
+  if (selectedOrderId && !rows.some((item) => String(item.id) === String(selectedOrderId))) {
+    selectedOrderId = null;
+  }
+  if (!selectedOrderId && rows[0]) {
+    selectedOrderId = String(rows[0].id);
+  }
+
+  if (currentUser.role === "student") {
+    orderList.innerHTML = rows.length
+      ? `
+          <div class="student-order-list-shell">
+            <div class="list-column-head">
+              <div>
+                <p class="eyebrow">My Orders</p>
+                <h3>资料订单列表</h3>
+              </div>
+              <p class="panel-note">这里保留资料关键信息和订单动作，不再重复展示整页商品详情。</p>
+            </div>
+            <div class="material-list-stack student-order-list-stack">
+              ${rows.map((order) => buildStudentOrderCard(order, String(order.id) === String(selectedOrderId))).join("")}
+            </div>
+          </div>
+        `
+      : `
+          <div class="student-order-empty">
+            <p class="eyebrow">No Orders</p>
+            <h3>当前还没有资料订单</h3>
+            <p class="user-meta">先去资料中心查看资料详情，再创建订单并完成支付。</p>
+            <div class="access-gate-actions">
+              <button class="primary-btn" data-jump-view="materialsView" type="button">去资料中心</button>
+            </div>
+          </div>
+        `;
+    return;
+  }
+
+  orderList.innerHTML = rows.length
+    ? rows
+        .map((order) => {
+          const isSelected = String(order.id) === String(selectedOrderId);
+          return `
+            <article class="user-item order-item ${isSelected ? "selected" : ""}" data-order-id="${order.id}">
+              <div class="user-item-head">
+                <strong>${escapeHtml(order.productTitle || "")}</strong>
+                <span class="badge category-badge">${escapeHtml(orderStatusLabel(order.status))}</span>
+              </div>
+              <p class="user-meta">订单号：${escapeHtml(order.orderNo || "")}</p>
+              <p class="user-meta">专业：${escapeHtml(order.schoolName || "")} · ${escapeHtml(order.majorName || "")} ${escapeHtml(order.majorCode || "")}</p>
+              ${order.studentName ? `<p class="user-meta">学生：${escapeHtml(order.studentName)} · ${escapeHtml(order.studentPhone || "")}</p>` : ""}
+              ${order.agentName && currentUser.role === "admin" ? `<p class="user-meta">代理：${escapeHtml(order.agentName)}</p>` : ""}
+              <div class="password-row">
+                <span class="stat-label">金额：${formatCurrency(order.amount)}</span>
+                <span class="stat-label">创建时间：${new Date(order.createdAt).toLocaleString("zh-CN", { hour12: false })}</span>
+              </div>
+              <p class="user-meta order-context-note">${escapeHtml(describeOrderStage(order))}</p>
+              <div class="password-row">
+                <span class="stat-label">支付时间：${escapeHtml(formatOrderTime(order.paidAt))}</span>
+                <span class="stat-label">解锁时间：${escapeHtml(formatOrderTime(order.unlockedAt))}</span>
+              </div>
+              ${buildOrderActions(order)}
+            </article>
+          `;
+        })
+        .join("")
+    : `
+        <div class="tip-item">
+          <span>${currentUser.role === "student" ? "当前还没有订单，先去资料中心挑选并购买复试资料。" : "当前没有订单记录。"}</span>
+          ${currentUser.role === "student" ? `<button class="primary-btn" data-jump-view="materialsView" type="button">去资料中心</button>` : ""}
+        </div>
+      `;
+}
+
+function renderCatalog() {
+  if (currentUser.role !== "admin") return;
+  if (selectedProductId && appData.adminProducts.some((product) => String(product.id) === String(selectedProductId))) {
+    editingCatalogProductId = Number(selectedProductId);
+  }
+  fillSchoolMajorSelects();
+  const productOptions = appData.adminProducts
+    .map((product) => `<option value="${product.id}">${product.title}</option>`)
+    .join("");
+  const productAssetProductSelect = document.querySelector("#productAssetProductSelect");
+  if (productAssetProductSelect) {
+    productAssetProductSelect.innerHTML = productOptions;
+  }
+  if (productEditSelect) {
+    productEditSelect.innerHTML = [`<option value="">新增资料商品</option>`, ...appData.adminProducts.map((product) => `<option value="${product.id}">${product.title}</option>`)].join("");
+    if (editingCatalogProductId) {
+      productEditSelect.value = String(editingCatalogProductId);
+    }
+  }
+
+  catalogSummaryList.innerHTML = [
+    ...appData.schools.map(
+      (school) => `
+        <article class="question-item">
+          <strong>${escapeHtml(school.name)}</strong>
+          <p class="user-meta">简称：${escapeHtml(school.shortName || "未设置")}</p>
+        </article>
+      `,
+    ),
+    ...appData.majors.map(
+      (major) => `
+        <article class="question-item">
+          <div class="user-item-head">
+            <strong>${escapeHtml(major.schoolName)} · ${escapeHtml(major.name)}</strong>
+            <span class="badge ${major.isEnabled ? "status-approved" : "status-archived"}">${major.isEnabled ? "已激活" : "已停用"}</span>
+          </div>
+          <p class="user-meta">专业代码：${escapeHtml(major.code)}</p>
+          <p class="user-meta">当前代理：${escapeHtml(major.agentFullName || major.agentUsername || "未分配")}</p>
+          <div class="question-item-actions">
+            <button class="secondary-btn toggle-major-status-btn" type="button" data-major-id="${major.id}" data-enabled="${major.isEnabled ? "1" : "0"}">
+              ${major.isEnabled ? "停用专业" : "激活专业"}
+            </button>
+          </div>
+        </article>
+      `,
+    ),
+    ...appData.adminProducts.map((product) => `<article class="question-item"><strong>${escapeHtml(product.title)}</strong><p class="user-meta">${escapeHtml(product.schoolName)} · ${escapeHtml(product.majorName)} ${escapeHtml(product.majorCode)} · ${formatCurrency(product.price)}</p><p class="user-meta">${escapeHtml(product.subtitle || product.description || "")}</p></article>`),
+  ].join("");
+  if (editingCatalogProductId) {
+    hydrateCatalogProductForm(editingCatalogProductId);
+  }
+}
+
+function renderUsers() {
+  if (currentUser.role === "agent") {
+    const createForm = document.querySelector("#createUserForm");
+    if (createForm) createForm.hidden = true;
+    const filters = ["#userSchoolFilterField", "#userMajorFilterField", "#userRoleFilterField", "#userStatusFilterField"];
+    filters.forEach((selector) => {
+      const node = document.querySelector(selector);
+      if (node) node.hidden = true;
+    });
+    userList.innerHTML = appData.agentStudents.length
+      ? appData.agentStudents
+          .map(
+            (student) => `
+              <article class="user-item">
+                <div class="user-item-head">
+                  <strong>${escapeHtml(student.fullName || student.username)}</strong>
+                  <span class="badge category-badge">学生</span>
+                </div>
+                <p class="user-meta">账号：${escapeHtml(student.username || "")}</p>
+              </article>
+            `,
+          )
+          .join("")
+      : `<p class="user-meta">当前专业下还没有学生账号。</p>`;
+    return;
+  }
+  if (currentUser.role !== "admin") return;
+  const createForm = document.querySelector("#createUserForm");
+  if (createForm) createForm.hidden = false;
+  ["#userSchoolFilterField", "#userMajorFilterField", "#userRoleFilterField", "#userStatusFilterField"].forEach((selector) => {
+    const node = document.querySelector(selector);
+    if (node) node.hidden = false;
+  });
+  fillSchoolMajorSelects();
+  const schoolId = document.querySelector("#userFilterSchool")?.value || "";
+  const majorId = document.querySelector("#userFilterMajor")?.value || "";
+  const role = document.querySelector("#userFilterRole")?.value || "";
+  const status = document.querySelector("#userFilterStatus")?.value || "";
+  const filteredUsers = appData.users.filter((user) => {
+    if (schoolId && String(user.schoolId || "") !== String(schoolId)) return false;
+    if (majorId && String(user.majorId || "") !== String(majorId)) return false;
+    if (role && user.role !== role) return false;
+    if (status && user.accountStatus !== status) return false;
+    return true;
+  });
+  const grouped = new Map();
+  filteredUsers.forEach((user) => {
+    const key = `${user.schoolName || "未绑定学校"}::${user.majorName || "未绑定专业"}::${user.majorCode || ""}`;
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        schoolName: user.schoolName || "未绑定学校",
+        majorName: user.majorName || "未绑定专业",
+        majorCode: user.majorCode || "",
+        users: [],
+      });
+    }
+    grouped.get(key).users.push(user);
+  });
+  userList.innerHTML = filteredUsers.length
+    ? [...grouped.values()]
+        .map(
+          (group) => `
+            <section class="question-item">
+              <div class="user-item-head">
+                <strong>${escapeHtml(group.schoolName)} · ${escapeHtml(group.majorName)} ${escapeHtml(group.majorCode)}</strong>
+                <span class="badge category-badge">${group.users.length} 人</span>
+              </div>
+              <div class="user-list top-gap">
+                ${group.users
+                  .map(
+                    (user) => `
+                      <article class="user-item">
+                        <div class="user-item-head">
+                          <strong>${escapeHtml(user.fullName || user.username)}</strong>
+                          <div class="question-item-actions">
+                            <span class="badge category-badge">${escapeHtml(roleLabel(user.role))}</span>
+                            <span class="badge ${accountStatusClass(user.accountStatus)}">${escapeHtml(accountStatusLabel(user.accountStatus))}</span>
+                          </div>
+                        </div>
+                        <p class="user-meta">账号：${escapeHtml(user.username)} · 手机：${escapeHtml(user.phone || "")}</p>
+                        <p class="user-meta">创建时间：${escapeHtml(new Date(user.createdAt).toLocaleString("zh-CN", { hour12: false }))}</p>
+                        ${user.reviewNote ? `<p class="user-meta">审核备注：${escapeHtml(user.reviewNote)}</p>` : ""}
+                        <div class="password-row">
+                          <select class="role-select" data-user-id="${user.id}">
+                            <option value="student" ${user.role === "student" ? "selected" : ""}>学生</option>
+                            <option value="agent" ${user.role === "agent" ? "selected" : ""}>学校代理人</option>
+                            <option value="admin" ${user.role === "admin" ? "selected" : ""}>管理员</option>
+                          </select>
+                          <select class="status-select" data-user-id="${user.id}">
+                            <option value="active" ${user.accountStatus === "active" ? "selected" : ""}>正常</option>
+                            <option value="pending_review" ${user.accountStatus === "pending_review" ? "selected" : ""}>待审核</option>
+                            <option value="disabled" ${user.accountStatus === "disabled" ? "selected" : ""}>停用</option>
+                          </select>
+                          <button class="ghost-btn delete-user-btn" type="button" data-user-id="${user.id}" data-username="${escapeHtml(user.username)}">删除用户</button>
+                        </div>
+                        <div class="password-row">
+                          <input class="review-note-input" type="text" value="${escapeHtml(user.reviewNote || "")}" placeholder="审核备注 / 驳回原因" />
+                          <button class="secondary-btn save-status-btn" type="button" data-user-id="${user.id}">保存状态</button>
+                        </div>
+                        <div class="password-row">
+                          <input class="reset-password-input" type="password" placeholder="输入新密码后重置" />
+                          <button class="secondary-btn reset-password-btn" type="button" data-user-id="${user.id}">重置密码</button>
+                        </div>
+                      </article>
+                    `,
+                  )
+                  .join("")}
+              </div>
+            </section>
+          `,
+        )
+        .join("")
+    : `<p class="user-meta">暂无匹配用户。</p>`;
+}
+
+function renderQuestionAdminList(questions) {
+  questionList.innerHTML = questions.length
+    ? questions
+        .map(
+          (item) => `
+            <article
+              class="question-item"
+              data-id="${escapeHtml(item.id)}"
+              data-school-id="${escapeHtml(item.schoolId)}"
+              data-major-id="${escapeHtml(item.majorId)}"
+              data-stage-id="${escapeHtml(item.stageId)}"
+              data-category="${escapeHtml(item.category)}"
+              data-question="${escapeHtml(item.question)}"
+              data-subtitle="${escapeHtml(item.subtitle)}"
+              data-answer="${escapeHtml(item.answer)}"
+            >
+              <div class="user-item-head">
+                <div class="question-item-actions">
+                  <span class="badge category-badge">${escapeHtml(item.schoolName || "")}</span>
+                  <span class="badge category-badge">${escapeHtml(item.majorName || "")} ${escapeHtml(item.majorCode || "")}</span>
+                  <span class="badge category-badge">${escapeHtml(item.stageTitle)}</span>
+                  <span class="badge stage-badge">${escapeHtml(item.category)}</span>
+                </div>
+              </div>
+              <h4>${escapeHtml(item.question)}</h4>
+              <p class="user-meta">${escapeHtml(item.subtitle)}</p>
+              <p class="user-meta">${escapeHtml(item.answer.slice(0, 120))}${item.answer.length > 120 ? "..." : ""}</p>
+              <div class="question-item-actions">
+                <button class="secondary-btn edit-question-btn" type="button">编辑</button>
+                <button class="ghost-btn delete-question-btn" type="button">删除</button>
+              </div>
+            </article>
+          `,
+        )
+        .join("")
+    : `<p class="user-meta">没有匹配的题目。</p>`;
+}
+
+function getTeacherInput(record) {
+  return (record.teacherInput || "").trim();
 }
 
 function gatherIssues(record) {
-  const detected = new Set(record.issues);
+  const detected = new Set(record.issues || []);
   const combinedNotes = getTeacherInput(record);
   noteKeywordRules.forEach((rule) => {
     if (rule.keywords.some((keyword) => combinedNotes.includes(keyword))) {
@@ -1776,27 +1911,17 @@ function gatherIssues(record) {
   return [...detected];
 }
 
-function getTeacherInput(record) {
-  return (record.teacherInput || [record.answerNotes, record.followupNotes, record.coachingNotes].filter(Boolean).join("\n")).trim();
-}
-
-function updateAiConfigStatus() {
-  const config = appState.meta.aiConfig || DEFAULT_AI_CONFIG;
-  const ready = Boolean(config.baseUrl && config.apiKey && config.model);
-  aiConfigStatus.textContent = ready ? "已配置" : "未配置";
-}
-
 function getStageGuidance(stageId) {
   if (stageId === "english") {
     return {
       weakness: "当前英语题主要问题集中在表达稳定性、句式组织和回答展开度。",
-      suggestion: "考前优先把英文回答固定成 3 段结构：先结论，再补一条经历，最后收束到报考动机或个人成长。",
+      suggestion: "英语回答优先固定成三段结构：先结论，再补经历，最后收束到报考动机或成长。",
     };
   }
   if (stageId === "professional") {
     return {
       weakness: "当前专业课答题更像零散回忆，定义、原理、对比和例子之间还没有形成稳定结构。",
-      suggestion: "专业课建议统一按“先定义、再原理、再区别、最后举例”作答，确保老师一追问也能接住。",
+      suggestion: "专业课统一按“先定义、再原理、再区别、最后举例”作答，确保一追问也能接住。",
     };
   }
   if (stageId === "project") {
@@ -1811,11 +1936,19 @@ function getStageGuidance(stageId) {
   };
 }
 
-function buildAiFeedback(stageId, question, record) {
+function dedupeSentences(items) {
+  const seen = new Set();
+  return items.filter(Boolean).map((item) => item.trim()).filter((item) => {
+    if (!item || seen.has(item)) return false;
+    seen.add(item);
+    return true;
+  });
+}
+
+function buildAiFeedback(stageId, _question, record) {
   const issues = gatherIssues(record);
   const stageGuide = getStageGuidance(stageId);
   const teacherInput = getTeacherInput(record);
-
   const weaknessParts = [];
   const suggestionParts = [];
 
@@ -1824,7 +1957,7 @@ function buildAiFeedback(stageId, question, record) {
     suggestionParts.push("考前不要再追求扩展，先把这类题练到能稳定答满核心三点。");
   } else if (record.score === 3) {
     weaknessParts.push("这道题基础还能答，但上限不高，老师一追问就容易出现深度不足。");
-  } else if (record.score >= 4) {
+  } else {
     weaknessParts.push("这道题整体可用，但仍有继续压缩表达、提升完成度的空间。");
   }
 
@@ -1836,19 +1969,13 @@ function buildAiFeedback(stageId, question, record) {
   } else if (teacherInput) {
     weaknessParts.push(stageGuide.weakness);
     suggestionParts.push(stageGuide.suggestion);
-  } else {
-    weaknessParts.push("当前记录还比较少，AI 无法进一步细化短板，建议至少补一句现场表现。");
-    suggestionParts.push("先补录这道题的核心表现和卡住点，再点一次“更新补全”，建议会更具体。");
   }
 
   if (teacherInput) {
     weaknessParts.push(`结合老师输入，这道题的现场观察为：${teacherInput}`);
-    suggestionParts.push(`建议优先围绕你指出的问题逐条修正，不要再分散补太多新内容。`);
+    suggestionParts.push("建议优先围绕你指出的问题逐条修正，不要再分散补太多新内容。");
   }
 
-  if (!issues.includes("回答太短") && stageId === "english" && record.score <= 3) {
-    suggestionParts.push("英语题回答尽量控制在 3 句到 5 句，不要一句话结束。");
-  }
   if (stageId === "professional" && record.score <= 3) {
     suggestionParts.push("专业课高频题建议今天就开始口述复盘，至少把定义和区别说顺。");
   }
@@ -1865,62 +1992,23 @@ function buildAiFeedback(stageId, question, record) {
   };
 }
 
-function dedupeSentences(items) {
-  const seen = new Set();
-  return items
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .filter((item) => {
-      if (seen.has(item)) return false;
-      seen.add(item);
-      return true;
-    });
+function resolveChatEndpoint(baseUrl) {
+  const normalized = String(baseUrl || "").trim().replace(/\/+$/, "");
+  if (!normalized) return "";
+  if (normalized.endsWith("/chat/completions")) return normalized;
+  if (normalized.endsWith("/v1")) return `${normalized}/chat/completions`;
+  return `${normalized}/chat/completions`;
 }
 
-function refreshAiFeedback(stageId, slotIndex) {
-  const record = ensureRecord(stageId, slotIndex);
-  const question = getQuestion(stageId, record.questionId);
-  const result = buildAiFeedback(stageId, question, record);
-  record.aiWeaknesses = result.weaknesses;
-  record.aiSuggestions = result.suggestions;
-}
-
-async function enrichAiFeedback(stageId, slotIndex, card) {
-  const requestKey = `${stageId}-${slotIndex}`;
-  const record = ensureRecord(stageId, slotIndex);
-  const question = getQuestion(stageId, record.questionId);
-  const teacherInput = getTeacherInput(record);
-
-  if (!teacherInput) {
-    window.alert("请先输入老师点评或语音录入内容，再让 AI 整理。");
-    return;
-  }
-
-  const config = appState.meta.aiConfig || DEFAULT_AI_CONFIG;
-  if (!config.baseUrl || !config.apiKey || !config.model) {
-    window.alert("请先在上方填写 Base URL、API Key 和 Model。");
-    return;
-  }
-
-  activeAiRequestKey = requestKey;
-  render();
+function parseAiJson(content) {
   try {
-    const result = await requestAiReview({
-      stageId,
-      question,
-      record,
-      teacherInput,
-      config,
-    });
-    record.aiWeaknesses = result.weaknesses;
-    record.aiSuggestions = result.suggestions;
-  } catch (error) {
-    console.error(error);
-    refreshAiFeedback(stageId, slotIndex);
-    window.alert(`AI 整理失败：${error.message}`);
-  } finally {
-    activeAiRequestKey = null;
-    render();
+    return JSON.parse(content);
+  } catch (_error) {
+    const match = String(content || "").match(/\{[\s\S]*\}/);
+    if (!match) {
+      throw new Error("AI 返回内容不是合法 JSON。");
+    }
+    return JSON.parse(match[0]);
   }
 }
 
@@ -1939,7 +2027,7 @@ async function requestAiReview({ stageId, question, record, teacherInput, config
         {
           role: "system",
           content:
-            "你是复试老师的点评整理助手。你的任务是根据老师输入，提炼学生当前回答的核心问题，并给出可执行的改进建议。输出必须是 JSON，对象中只允许有 weaknesses 和 suggestions 两个字符串字段。weakenesses 写成 2-4 句、聚焦问题本质；suggestions 写成 2-4 句、聚焦可执行方案。不要复述题目，不要输出 markdown，不要写额外说明。",
+            "你是复试老师的点评整理助手。根据老师输入提炼学生问题并给出解决建议。输出必须是 JSON，对象只允许 weaknesses 和 suggestions 两个字符串字段。",
         },
         {
           role: "user",
@@ -1947,59 +2035,1712 @@ async function requestAiReview({ stageId, question, record, teacherInput, config
             `题目阶段：${stageId}`,
             `题目类别：${question.category}`,
             `题目内容：${question.question}`,
-            `题目说明：${question.subtitle}`,
             `评分：${record.score} / 5`,
             `表现判断：${record.verdict}`,
             `已勾选问题标签：${gatherIssues(record).join("、") || "无"}`,
             "老师原始输入：",
             teacherInput,
-            "",
-            "请只根据这些内容，整理成更清晰的“问题总结”和“解决方案”。",
           ].join("\n"),
         },
       ],
     }),
   });
-
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`接口返回 ${response.status}：${errorText.slice(0, 300)}`);
+    const text = await response.text();
+    throw new Error(`接口返回 ${response.status}：${text.slice(0, 200)}`);
   }
-
   const data = await response.json();
   const content = data?.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("接口未返回可用内容。");
-  }
   const parsed = parseAiJson(content);
   return {
-    weaknesses: parsed.weaknesses?.trim() || "AI 未能生成明确问题总结。",
-    suggestions: parsed.suggestions?.trim() || "AI 未能生成明确解决方案。",
+    weaknesses: parsed.weaknesses || "",
+    suggestions: parsed.suggestions || "",
   };
 }
 
-function resolveChatEndpoint(baseUrl) {
-  const normalized = baseUrl.trim().replace(/\/+$/, "");
-  if (normalized.endsWith("/chat/completions")) {
-    return normalized;
-  }
-  if (normalized.endsWith("/v1")) {
-    return `${normalized}/chat/completions`;
-  }
-  return `${normalized}/chat/completions`;
+function buildQuestionRecord(stageId, question) {
+  return {
+    questionId: question.id,
+    score: 3,
+    verdict: "中规中矩",
+    issues: [],
+    teacherInput: "",
+    aiWeaknesses: "",
+    aiSuggestions: "",
+  };
 }
 
-function parseAiJson(content) {
-  try {
-    return JSON.parse(content);
-  } catch (error) {
-    const jsonMatch = content.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0]);
+function pickUniqueQuestions(pool, count, excludeIds = []) {
+  const available = (pool || []).filter((item) => !excludeIds.includes(item.id));
+  const shuffled = [...available].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, Math.min(count, shuffled.length));
+}
+
+function ensureRecord(stageId, slotIndex) {
+  if (!appState.stages[stageId][slotIndex]) {
+    appState.stages[stageId][slotIndex] = buildQuestionRecord(stageId, questionBanks[stageId][0]);
+  }
+  return appState.stages[stageId][slotIndex];
+}
+
+function drawStage(stageId) {
+  const stageConfig = stageConfigs.find((stage) => stage.id === stageId);
+  const selected = pickUniqueQuestions(questionBanks[stageId], stageConfig?.count || 2);
+  appState.stages[stageId] = selected.map((question) => buildQuestionRecord(stageId, question));
+}
+
+function drawSingleQuestion(stageId, slotIndex) {
+  const currentStage = appState.stages[stageId] || [];
+  const currentIds = currentStage.map((item, index) => (index === slotIndex ? null : item.questionId)).filter(Boolean);
+  const [question] = pickUniqueQuestions(questionBanks[stageId], 1, currentIds);
+  if (!question) return;
+  currentStage[slotIndex] = buildQuestionRecord(stageId, question);
+  appState.stages[stageId] = currentStage;
+}
+
+function drawAllQuestions() {
+  stageConfigs.forEach((stage) => drawStage(stage.id));
+}
+
+function getQuestion(stageId, questionId) {
+  return (questionBanks[stageId] || []).find((item) => item.id === questionId);
+}
+
+function ensureAllStagesReady() {
+  stageConfigs.forEach((stage) => {
+    if (!appState.stages[stage.id]) appState.stages[stage.id] = [];
+    const validIds = new Set((questionBanks[stage.id] || []).map((item) => item.id));
+    appState.stages[stage.id] = (appState.stages[stage.id] || []).filter((record) => validIds.has(record.questionId));
+    if (!appState.stages[stage.id].length && (questionBanks[stage.id] || []).length) {
+      drawStage(stage.id);
     }
-    throw new Error("AI 返回内容不是合法 JSON。");
+  });
+}
+
+function fillInterviewControls() {
+  document.querySelector("#candidateName").value = appState.profile.candidateName || currentUser.fullName || "";
+  document.querySelector("#candidateSchool").value = appState.profile.candidateSchool || "";
+  document.querySelector("#candidateMajor").value = appState.profile.candidateMajor || "";
+  document.querySelector("#candidateTarget").value = appState.profile.candidateTarget || currentUser.majorName || "";
+  document.querySelector("#weightEnglish").value = String(appState.meta.weights.english);
+  document.querySelector("#weightProfessional").value = String(appState.meta.weights.professional);
+  document.querySelector("#weightProject").value = String(appState.meta.weights.project);
+  document.querySelector("#weightRandom").value = String(appState.meta.weights.random);
+  aiBaseUrlInput.value = appState.meta.aiConfig.baseUrl || "";
+  aiModelInput.value = appState.meta.aiConfig.model || "";
+  aiApiKeyInput.value = appState.meta.aiConfig.apiKey || "";
+  reportOutput.value = appState.report || "";
+  updateAiConfigStatus();
+}
+
+function renderStages() {
+  const stageTemplate = document.querySelector("#stageTemplate");
+  const questionTemplate = document.querySelector("#questionTemplate");
+  stagesRoot.innerHTML = "";
+
+  stageConfigs.forEach((stage) => {
+    if (!questionBanks[stage.id]?.length) return;
+    const stageNode = stageTemplate.content.firstElementChild.cloneNode(true);
+    stageNode.dataset.stageId = stage.id;
+    stageNode.querySelector(".stage-index").textContent = stage.index;
+    stageNode.querySelector("h3").textContent = stage.title;
+    stageNode.querySelector(".stage-description").textContent = stage.description;
+    const questionsGrid = stageNode.querySelector(".questions-grid");
+
+    if (!appState.stages[stage.id]?.length) {
+      drawStage(stage.id);
+    }
+
+    appState.stages[stage.id].forEach((record, slotIndex) => {
+      const question = getQuestion(stage.id, record.questionId);
+      if (!question) return;
+      const questionNode = questionTemplate.content.firstElementChild.cloneNode(true);
+      questionNode.dataset.stageId = stage.id;
+      questionNode.dataset.slotIndex = String(slotIndex);
+      questionNode.querySelector(".stage-badge").textContent = `Q${slotIndex + 1}`;
+      questionNode.querySelector(".category-badge").textContent = question.category;
+      questionNode.querySelector(".question-title").textContent = question.question;
+      questionNode.querySelector(".question-subtitle").textContent = question.subtitle;
+      questionNode.querySelector(".answer-content").textContent = question.answer;
+      const speakButton = questionNode.querySelector(".speak-question-btn");
+      const speechKey = `${stage.id}-${slotIndex}`;
+      if (stage.id === "english") {
+        speakButton.hidden = false;
+        speakButton.textContent = activeSpeechKey === speechKey ? "停止朗读" : "朗读题目";
+      }
+      questionNode.querySelector(".score-input").value = String(record.score);
+      questionNode.querySelector(".score-value").textContent = `${record.score} / 5`;
+      questionNode.querySelector(".verdict-select").value = record.verdict;
+      questionNode.querySelector(".teacher-input").value = record.teacherInput || "";
+      questionNode.querySelector(".ai-weaknesses").value = record.aiWeaknesses || "";
+      questionNode.querySelector(".ai-suggestions").value = record.aiSuggestions || "";
+
+      if (activeAiRequestKey === speechKey) {
+        const enrichButton = questionNode.querySelector(".ai-enrich-btn");
+        enrichButton.textContent = "整理中...";
+        enrichButton.disabled = true;
+      }
+      if (activeDictationKey === speechKey) {
+        questionNode.querySelector(".voice-input-btn").textContent = "停止录音";
+        questionNode.querySelector(".voice-status").textContent = "正在语音输入...";
+      }
+
+      const issueBox = questionNode.querySelector(".issue-tags");
+      stage.issueTags.forEach((issue) => {
+        const tag = document.createElement("label");
+        tag.className = "issue-tag";
+        tag.innerHTML = `
+          <input type="checkbox" value="${issue}" ${record.issues.includes(issue) ? "checked" : ""} />
+          <span>${issue}</span>
+        `;
+        issueBox.appendChild(tag);
+      });
+      questionsGrid.appendChild(questionNode);
+    });
+
+    stagesRoot.appendChild(stageNode);
+  });
+}
+
+function computeWeightedScore() {
+  const stageScores = {};
+  let totalWeight = 0;
+  stageConfigs.forEach((stage) => {
+    const records = appState.stages[stage.id] || [];
+    const average = records.length
+      ? records.reduce((sum, record) => sum + Number(record.score || 0), 0) / records.length
+      : 0;
+    stageScores[stage.id] = average;
+    totalWeight += Number(appState.meta.weights[stage.id] || 0);
+  });
+
+  const weightDivisor = totalWeight || 1;
+  const normalizedScore = stageConfigs.reduce((sum, stage) => {
+    const weight = Number(appState.meta.weights[stage.id] || 0);
+    const stagePercentage = (stageScores[stage.id] / 5) * 100;
+    return sum + (stagePercentage * weight) / weightDivisor;
+  }, 0);
+  return {
+    score: normalizedScore,
+    totalWeight,
+  };
+}
+
+function updateInterviewStats() {
+  const weighted = computeWeightedScore();
+  weightTotal.textContent = String(weighted.totalWeight);
+  weightedScore.textContent = `${weighted.score.toFixed(1)} / 100`;
+  weightHint.textContent = weighted.totalWeight === 100 ? "当前权重正常" : `当前合计 ${weighted.totalWeight}，系统已自动归一化`;
+}
+
+function formatDuration(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function getCurrentElapsedMs() {
+  const timer = appState.meta.timer;
+  if (!timer.running || !timer.startedAt) return timer.elapsedMs || 0;
+  return timer.elapsedMs + (Date.now() - timer.startedAt);
+}
+
+function syncTimerUI() {
+  const elapsed = getCurrentElapsedMs();
+  timerDisplay.textContent = formatDuration(elapsed);
+  if (!appState.meta.timer.running) {
+    timerStatus.textContent = elapsed ? "已暂停" : "未开始";
+  } else {
+    timerStatus.textContent = "进行中";
+  }
+  if (elapsed < TARGET_DURATION_MIN_MS) {
+    timerGuide.textContent = "当前时长偏短，建议总时长控制在 15-20 分钟。";
+  } else if (elapsed <= TARGET_DURATION_MAX_MS) {
+    timerGuide.textContent = "当前时长合适，保持这个节奏即可。";
+  } else {
+    timerGuide.textContent = "当前已超过建议时长，后续回答注意收束。";
   }
 }
+
+function startTimer() {
+  if (appState.meta.timer.running) return;
+  appState.meta.timer.running = true;
+  appState.meta.timer.startedAt = Date.now();
+  timerInterval = window.setInterval(syncTimerUI, TIMER_INTERVAL_MS);
+  syncTimerUI();
+  saveState();
+}
+
+function pauseTimer() {
+  if (!appState.meta.timer.running) return;
+  appState.meta.timer.elapsedMs = getCurrentElapsedMs();
+  appState.meta.timer.startedAt = null;
+  appState.meta.timer.running = false;
+  window.clearInterval(timerInterval);
+  timerInterval = null;
+  syncTimerUI();
+  saveState();
+}
+
+function resetTimer() {
+  appState.meta.timer.elapsedMs = 0;
+  appState.meta.timer.startedAt = null;
+  appState.meta.timer.running = false;
+  window.clearInterval(timerInterval);
+  timerInterval = null;
+  syncTimerUI();
+  saveState();
+}
+
+function summarizeIssues(allIssues) {
+  const counts = allIssues.reduce((acc, issue) => {
+    acc[issue] = (acc[issue] || 0) + 1;
+    return acc;
+  }, {});
+  return Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+}
+
+function buildReport() {
+  const date = new Date();
+  const weighted = computeWeightedScore();
+  const header = [
+    `# ${currentUser.schoolName || "研究生复试"}模拟点评报告`,
+    "",
+    `- 生成时间：${date.toLocaleString("zh-CN", { hour12: false })}`,
+    `- 当前账号：${currentUser.fullName || currentUser.username}`,
+    `- 角色：${roleLabel(currentUser.role)}`,
+    `- 报考学校：${currentUser.schoolName || appState.profile.candidateSchool || "未填写"}`,
+    `- 报考专业：${currentUser.majorName || appState.profile.candidateTarget || "未填写"} ${currentUser.majorCode || ""}`.trim(),
+    `- 模拟用时：${formatDuration(getCurrentElapsedMs())}`,
+    `- 加权总分：${weighted.score.toFixed(1)} / 100`,
+    "",
+  ];
+
+  const stageBlocks = [];
+  const allIssues = [];
+  stageConfigs.forEach((stage) => {
+    const records = appState.stages[stage.id] || [];
+    if (!records.length) return;
+    const lines = [`## ${stage.title}`, ""];
+    records.forEach((record, index) => {
+      const question = getQuestion(stage.id, record.questionId);
+      const issues = gatherIssues(record);
+      allIssues.push(...issues);
+      lines.push(`### Q${index + 1}. ${question?.question || "题目缺失"}`);
+      lines.push(`- 评分：${record.score} / 5`);
+      lines.push(`- 判断：${record.verdict}`);
+      lines.push(`- 问题标签：${issues.length ? issues.join("、") : "暂无明显标签"}`);
+      lines.push(`- 老师输入：${getTeacherInput(record) || "未记录"}`);
+      lines.push(`- AI 生成问题：${record.aiWeaknesses || "未生成"}`);
+      lines.push(`- AI 生成解决建议：${record.aiSuggestions || "未生成"}`);
+      lines.push("");
+    });
+    stageBlocks.push(lines.join("\n"));
+  });
+
+  const issueSummary = summarizeIssues(allIssues);
+  const conclusion = [
+    "## 综合评价",
+    "",
+    `- 主要问题：${issueSummary.length ? issueSummary.join("、") : "当前未出现明显共性问题。"}`,
+    `- 建议重点：${issueSummary.slice(0, 3).map((issue) => issueSolutions[issue]).filter(Boolean).join("；") || "继续保持答题结构和稳定性。"}`,
+    "",
+  ];
+
+  return [...header, ...conclusion, ...stageBlocks].join("\n");
+}
+
+function renderInterviewHistory() {
+  savedInterviewList.innerHTML = appData.interviews.length
+    ? appData.interviews
+        .map(
+          (item) => `
+            <article class="user-item">
+              <div class="user-item-head">
+                <strong>${escapeHtml(item.candidateName || "未命名模拟")}</strong>
+                <span class="badge category-badge">${Number(item.weightedScore || 0).toFixed(1)} / 100</span>
+              </div>
+              <p class="user-meta">目标方向：${escapeHtml(item.candidateTarget || "未填写")}</p>
+              <p class="user-meta">保存时间：${new Date(item.createdAt).toLocaleString("zh-CN", { hour12: false })}</p>
+              <p class="user-meta">${escapeHtml(String(item.report || "").slice(0, 160))}${String(item.report || "").length > 160 ? "..." : ""}</p>
+            </article>
+          `,
+        )
+        .join("")
+    : `<p class="user-meta">暂无已保存模拟记录。</p>`;
+}
+
+function updateAiConfigStatus() {
+  const config = appState.meta.aiConfig || DEFAULT_AI_CONFIG;
+  const ready = Boolean(config.baseUrl && config.apiKey && config.model);
+  aiConfigStatus.textContent = ready ? "AI 配置已就绪" : "AI 配置未完成";
+}
+
+function renderQuestionBankView() {
+  if (!["admin", "agent"].includes(currentUser.role)) return;
+  if (currentView !== "questionBankView") return;
+  const schoolField = document.querySelector("#questionSchoolFilterField");
+  const majorField = document.querySelector("#questionMajorFilterField");
+  if (schoolField) schoolField.hidden = currentUser.role === "agent";
+  if (majorField) majorField.hidden = currentUser.role === "agent";
+  refreshQuestionList().catch((error) => {
+    questionList.innerHTML = `<p class="user-meta">${escapeHtml(error.message)}</p>`;
+  });
+}
+
+async function refreshQuestionList() {
+  if (!["admin", "agent"].includes(currentUser.role)) return;
+  const params = new URLSearchParams();
+  const schoolValue = document.querySelector("#questionFilterSchool")?.value;
+  const majorValue = document.querySelector("#questionFilterMajor")?.value;
+  const stageValue = document.querySelector("#questionFilterStage")?.value;
+  const keywordValue = document.querySelector("#questionKeyword")?.value.trim();
+  if (currentUser.role === "admin" && schoolValue) params.set("schoolId", schoolValue);
+  if (currentUser.role === "admin" && majorValue) params.set("majorId", majorValue);
+  if (stageValue) params.set("stageId", stageValue);
+  if (keywordValue) params.set("keyword", keywordValue);
+  const endpoint = currentUser.role === "admin" ? "/api/admin/questions" : "/api/agent/questions";
+  const result = await apiFetch(`${endpoint}${params.toString() ? `?${params.toString()}` : ""}`);
+  renderQuestionAdminList(result.questions || []);
+}
+
+function resetQuestionForm() {
+  editingQuestionId = null;
+  questionForm.reset();
+  fillQuestionStageOptions();
+  fillSchoolMajorSelects();
+  document.querySelector("#questionManageTitle").textContent = "新增题目";
+  document.querySelector("#cancelQuestionEditBtn").hidden = true;
+  document.querySelector("#questionFormMessage").textContent = "";
+}
+
+function closeQuestionManageModal() {
+  if (questionManageModal) questionManageModal.hidden = true;
+  resetQuestionForm();
+}
+
+function openQuestionManageModal(questionItem = null) {
+  if (!questionManageModal) return;
+  resetQuestionForm();
+  questionManageModal.hidden = false;
+  if (currentUser.role === "agent") {
+    document.querySelector("#questionSchoolField").hidden = true;
+    document.querySelector("#questionMajorField").hidden = true;
+  } else {
+    document.querySelector("#questionSchoolField").hidden = false;
+    document.querySelector("#questionMajorField").hidden = false;
+  }
+  if (!questionItem) return;
+  editingQuestionId = questionItem.id;
+  document.querySelector("#questionManageTitle").textContent = "编辑题目";
+  if (questionSchool) {
+    questionSchool.value = String(questionItem.schoolId || "");
+    syncDependentMajorSelect(questionSchool, questionMajor);
+  }
+  if (questionMajor) {
+    questionMajor.value = String(questionItem.majorId || "");
+  }
+  document.querySelector("#questionStage").value = questionItem.stageId;
+  document.querySelector("#questionCategory").value = questionItem.category;
+  document.querySelector("#questionText").value = questionItem.question;
+  document.querySelector("#questionSubtitle").value = questionItem.subtitle;
+  document.querySelector("#questionAnswer").value = questionItem.answer;
+  document.querySelector("#cancelQuestionEditBtn").hidden = false;
+}
+
+function closeQuestionImportModal() {
+  if (questionImportModal) questionImportModal.hidden = true;
+  questionImportForm?.reset();
+  document.querySelector("#questionImportMessage").textContent = "";
+}
+
+function openQuestionImportModal() {
+  if (!questionImportModal) return;
+  questionImportForm?.reset();
+  fillQuestionStageOptions();
+  fillSchoolMajorSelects();
+  if (currentUser.role === "agent") {
+    document.querySelector("#questionImportSchoolField").hidden = true;
+    document.querySelector("#questionImportMajorField").hidden = true;
+  } else {
+    document.querySelector("#questionImportSchoolField").hidden = false;
+    document.querySelector("#questionImportMajorField").hidden = false;
+  }
+  questionImportModal.hidden = false;
+}
+
+function getManageProductSource() {
+  return currentUser.role === "admin" ? appData.adminProducts : appData.products;
+}
+
+function getManageProductById(productId) {
+  return getManageProductSource().find((item) => String(item.id) === String(productId)) || null;
+}
+
+function closeMaterialPreviewModal() {
+  if (materialPreviewModal) materialPreviewModal.hidden = true;
+}
+
+function openMaterialPreviewModal(productId) {
+  const product = getManageProductById(productId);
+  if (!product || !materialPreviewModal || !materialPreviewContent) return;
+  selectedProductId = String(product.id);
+  syncRouteState();
+  materialPreviewContent.innerHTML = buildProductDetail(product, { role: currentUser.role, includeActions: false });
+  materialPreviewModal.hidden = false;
+}
+
+function resetProductManageForm() {
+  productManageForm?.reset();
+  if (productManageMessage) productManageMessage.textContent = "";
+  if (manageProductMetaInfo) manageProductMetaInfo.innerHTML = "";
+  document.querySelector("#manageProductId").value = "";
+}
+
+function fillManageProductSchoolMajor(product = null) {
+  const schoolSelect = document.querySelector("#manageProductSchool");
+  const majorSelect = document.querySelector("#manageProductMajor");
+  if (!schoolSelect || !majorSelect) return;
+  schoolSelect.innerHTML = catalogState.schools.map((school) => `<option value="${school.id}">${school.name}</option>`).join("");
+  const fallbackSchoolId = product?.schoolId || currentUser.agentAssignment?.schoolId || currentUser.schoolId;
+  if (fallbackSchoolId) schoolSelect.value = String(fallbackSchoolId);
+  syncDependentMajorSelect(schoolSelect, majorSelect);
+  const fallbackMajorId = product?.majorId || currentUser.agentAssignment?.majorId || currentUser.majorId;
+  if (fallbackMajorId) majorSelect.value = String(fallbackMajorId);
+}
+
+function buildManageProductMetaInfo(product) {
+  if (!product) {
+    const assignment = currentUser.agentAssignment;
+    return `
+      <div class="detail-status-strip">
+        <span>状态：新建草稿</span>
+        ${
+          assignment
+            ? `<span>归属：${escapeHtml(assignment.schoolName || "")} · ${escapeHtml(assignment.majorName || "")} ${escapeHtml(assignment.majorCode || "")}</span>`
+            : ""
+        }
+      </div>
+      ${
+        currentUser.role === "agent"
+          ? `<div class="manage-review-note"><strong>代理操作说明</strong><p>代理可以填写资料标题、价格、介绍、适宜人群、目录和服务说明，保存后由管理员审核，审核通过后学生端才会显示。</p></div>`
+          : ""
+      }
+      <div class="manage-readonly-grid">
+        <article class="manage-readonly-card">
+          <span>资料名称</span>
+          <strong>由代理填写标题</strong>
+        </article>
+        <article class="manage-readonly-card">
+          <span>价格</span>
+          <strong>由代理填写，等待管理员审核</strong>
+        </article>
+        <article class="manage-readonly-card">
+          <span>封面与预览</span>
+          <strong>创建卡片后通过管理图片上传</strong>
+        </article>
+        <article class="manage-readonly-card is-wide">
+          <span>资料介绍</span>
+          <p>代理可直接填写资料介绍、卖点和服务说明，管理员审核后对学生显示。</p>
+        </article>
+        <article class="manage-readonly-card is-wide">
+          <span>适宜人群</span>
+          <p>代理可填写适宜人群，用于管理员审核和学生端展示。</p>
+        </article>
+      </div>
+    `;
+  }
+  const reviewer = product.reviewerName || product.reviewerUsername || "暂无";
+  const uploader = product.uploaderName || product.uploaderUsername || "暂无";
+  const statusClass = productReviewStatusClass(product.status);
+  return `
+    <div class="detail-status-strip">
+      <span class="${statusClass}">当前状态：${escapeHtml(productReviewStatusLabel(product.status))}</span>
+      <span>上传人：${escapeHtml(uploader)}</span>
+      <span>提交时间：${escapeHtml(formatOrderTime(product.submittedAt))}</span>
+      <span>通过时间：${escapeHtml(formatOrderTime(product.approvedAt))}</span>
+      <span>驳回时间：${escapeHtml(formatOrderTime(product.rejectedAt))}</span>
+      <span>审核人：${escapeHtml(reviewer)}</span>
+    </div>
+    <div class="manage-readonly-grid">
+      <article class="manage-readonly-card">
+        <span>资料名称</span>
+        <strong>${escapeHtml(product.title || "未命名资料")}</strong>
+      </article>
+      <article class="manage-readonly-card">
+        <span>价格</span>
+        <strong>${escapeHtml(formatCurrency(product.price || 0))}</strong>
+      </article>
+      <article class="manage-readonly-card">
+        <span>封面与预览</span>
+        <strong>${escapeHtml(buildAssetSummary(product))}</strong>
+      </article>
+      <article class="manage-readonly-card is-wide">
+        <span>资料介绍</span>
+        <p>${escapeHtml(product.subtitle || product.description || "管理员暂未补充资料介绍")}</p>
+      </article>
+      <article class="manage-readonly-card is-wide">
+        <span>适宜人群</span>
+        <p>${escapeHtml(product.targetStudents || "管理员暂未补充适宜人群")}</p>
+      </article>
+    </div>
+    ${
+      product.reviewComment
+        ? `<div class="manage-review-note ${statusClass}"><strong>最近审核备注</strong><p>${escapeHtml(product.reviewComment)}</p></div>`
+        : ""
+    }
+    ${
+      currentUser.role === "agent"
+        ? `<div class="manage-review-note"><strong>代理操作说明</strong><p>代理可继续编辑资料标题、价格、介绍、适宜人群等内容。每次保存后会回到草稿状态，重新提交审核后学生端才会看到最新版本。</p></div>`
+        : ""
+    }
+  `;
+}
+
+function closeProductManageModal() {
+  if (productManageModal) productManageModal.hidden = true;
+  resetProductManageForm();
+}
+
+function openProductManageModal(productId = null) {
+  if (!productManageModal) return;
+  const product = productId ? getManageProductById(productId) : null;
+  resetProductManageForm();
+  const isAdmin = currentUser.role === "admin";
+  const isAgent = currentUser.role === "agent";
+  if (manageSchoolMajorFields) manageSchoolMajorFields.hidden = currentUser.role !== "admin";
+  if (manageProductStatusField) manageProductStatusField.hidden = !isAdmin;
+  if (manageProductPriceField) manageProductPriceField.hidden = false;
+  if (manageWechatEnabledField) manageWechatEnabledField.hidden = false;
+  if (manageProductSubtitleField) manageProductSubtitleField.hidden = false;
+  if (manageAdminOnlyMetaFields) manageAdminOnlyMetaFields.hidden = !isAdmin;
+  if (manageProductDescriptionField) manageProductDescriptionField.hidden = false;
+  if (manageSellingPointsField) manageSellingPointsField.hidden = false;
+  if (manageTargetStudentsField) manageTargetStudentsField.hidden = false;
+  if (manageMaterialOutlineField) manageMaterialOutlineField.hidden = false;
+  if (manageServiceNotesField) manageServiceNotesField.hidden = false;
+  if (manageFaqItemsField) manageFaqItemsField.hidden = false;
+  fillManageProductSchoolMajor(product);
+  if (product) {
+    selectedProductId = String(product.id);
+    syncRouteState();
+    document.querySelector("#manageProductId").value = String(product.id);
+    document.querySelector("#productManageTitle").textContent = "编辑资料";
+    document.querySelector("#manageProductTitle").value = product.title || "";
+    document.querySelector("#manageProductSubtitle").value = product.subtitle || "";
+    document.querySelector("#manageProductPrice").value = String(product.price || 0);
+    document.querySelector("#manageWechatEnabled").value = String(product.wechatEnabled === 0 ? 0 : 1);
+    document.querySelector("#manageProductStatus").value = product.status || "draft";
+    document.querySelector("#manageProductDescription").value = product.description || "";
+    document.querySelector("#manageSellingPoints").value = listToTextarea(product.sellingPoints || []);
+    document.querySelector("#manageTargetStudents").value = product.targetStudents || "";
+    document.querySelector("#manageMaterialOutline").value = listToTextarea(product.materialOutline || []);
+    document.querySelector("#manageServiceNotes").value = listToTextarea(product.serviceNotes || []);
+    document.querySelector("#manageFaqItems").value = faqToTextarea(product.faqItems || []);
+    document.querySelector("#manageReviewComment").value = product.reviewComment || "";
+  } else {
+    document.querySelector("#productManageTitle").textContent = "新增资料";
+    document.querySelector("#manageProductStatus").value = "draft";
+    document.querySelector("#manageWechatEnabled").value = "1";
+    document.querySelector("#manageReviewComment").value = "";
+  }
+  if (manageProductMetaInfo) {
+    manageProductMetaInfo.innerHTML = buildManageProductMetaInfo(product);
+  }
+  if (manageReviewCommentField) {
+    manageReviewCommentField.hidden = !isAdmin;
+    manageReviewCommentField.style.display = isAdmin ? "" : "none";
+  }
+  if (submitProductReviewBtn) submitProductReviewBtn.hidden = !isAgent || !product || product.status === "archived";
+  if (deleteProductBtn) deleteProductBtn.hidden = !(product && (isAgent || (isAdmin && product.status === "rejected")));
+  if (archiveProductBtn) archiveProductBtn.hidden = !isAgent || !product || product.status === "archived";
+  if (openAssetManageFromProductBtn) {
+    openAssetManageFromProductBtn.hidden = false;
+    openAssetManageFromProductBtn.textContent = product ? "管理图片" : "创建后上传图片";
+  }
+  if (approveProductBtn) approveProductBtn.hidden = !isAdmin || !product || product.status === "approved" || product.status === "archived";
+  if (rejectProductBtn) rejectProductBtn.hidden = !isAdmin || !product || product.status === "archived";
+  if (saveProductBtn) saveProductBtn.textContent = isAgent ? (product ? "保存资料" : "创建资料") : "保存资料";
+  productManageModal.hidden = false;
+}
+
+function closeAssetManageModal() {
+  if (assetManageModal) assetManageModal.hidden = true;
+  if (assetManageForm) assetManageForm.reset();
+  if (assetManageMessage) assetManageMessage.textContent = "";
+}
+
+function openAssetManageModal(productId) {
+  const product = getManageProductById(productId);
+  if (!product || !assetManageModal) return;
+  selectedProductId = String(product.id);
+  syncRouteState();
+  document.querySelector("#manageAssetProductId").value = String(product.id);
+  document.querySelector("#assetManageTitle").textContent = `管理图片 · ${product.title}`;
+  if (assetManageMessage) assetManageMessage.textContent = "";
+  if (assetManageForm) assetManageForm.reset();
+  document.querySelector("#manageAssetProductId").value = String(product.id);
+  renderAgentAssetList(product.id);
+  assetManageModal.hidden = false;
+}
+
+function resetCatalogProductForm() {
+  editingCatalogProductId = null;
+  selectedProductId = null;
+  document.querySelector("#productForm")?.reset();
+  document.querySelector("#productFormTitle").textContent = "新增资料商品";
+  document.querySelector("#cancelProductEditBtn").hidden = true;
+  document.querySelector("#productFormMessage").textContent = "";
+  if (productEditSelect) {
+    productEditSelect.value = "";
+  }
+  syncRouteState();
+  fillSchoolMajorSelects();
+}
+
+function hydrateCatalogProductForm(productId) {
+  const product = appData.adminProducts.find((item) => String(item.id) === String(productId));
+  if (!product) {
+    resetCatalogProductForm();
+    return;
+  }
+  editingCatalogProductId = product.id;
+  selectedProductId = String(product.id);
+  syncRouteState();
+  document.querySelector("#productFormTitle").textContent = "编辑资料商品";
+  document.querySelector("#cancelProductEditBtn").hidden = false;
+  document.querySelector("#productSchoolSelect").value = String(product.schoolId || "");
+  syncDependentMajorSelect(document.querySelector("#productSchoolSelect"), document.querySelector("#productMajorSelect"));
+  document.querySelector("#productMajorSelect").value = String(product.majorId || "");
+  document.querySelector("#productTitleInput").value = product.title || "";
+  document.querySelector("#productSubtitleInput").value = product.subtitle || "";
+  document.querySelector("#productPriceInput").value = String(product.price || 0);
+  document.querySelector("#productStatusInput").value = product.status || "draft";
+  document.querySelector("#productDescriptionInput").value = product.description || "";
+  document.querySelector("#productSellingPointsInput").value = listToTextarea(product.sellingPoints || []);
+  document.querySelector("#productTargetStudentsInput").value = product.targetStudents || "";
+  document.querySelector("#productMaterialOutlineInput").value = listToTextarea(product.materialOutline || []);
+  document.querySelector("#productServiceNotesInput").value = listToTextarea(product.serviceNotes || []);
+  document.querySelector("#productFaqItemsInput").value = faqToTextarea(product.faqItems || []);
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("文件读取失败。"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function refreshViewData(viewId = currentView) {
+  if (viewId === "materialsView" || viewId === "ordersView" || viewId === "overviewView") {
+    await refreshRoleData();
+    render();
+    return;
+  }
+  if ((viewId === "interviewView" || viewId === "reportView") && hasPurchasedInterviewAccess()) {
+    await ensureQuestionDataAvailable();
+    if (viewId === "reportView") {
+      await refreshRoleData();
+    }
+    render();
+    return;
+  }
+  if (viewId === "catalogView" && currentUser.role === "admin") {
+    await refreshRoleData();
+    render();
+    return;
+  }
+  if (viewId === "usersView" && currentUser.role === "admin") {
+    await refreshRoleData();
+    render();
+    return;
+  }
+  if (viewId === "usersView" && currentUser.role === "agent") {
+    await refreshRoleData();
+    render();
+    return;
+  }
+  if (viewId === "questionBankView" && ["admin", "agent"].includes(currentUser.role)) {
+    await loadQuestionData();
+    ensureAllStagesReady();
+    fillQuestionStageOptions();
+    await refreshQuestionList();
+    render();
+  }
+}
+
+function render() {
+  syncSelectedEntities();
+  updateSessionUi();
+  fillSchoolMajorSelects();
+  fillQuestionStageOptions();
+  fillInterviewControls();
+  renderOverview();
+  renderMaterials();
+  renderOrders();
+  renderCatalog();
+  renderUsers();
+  renderQuestionBankView();
+  renderStages();
+  renderInterviewHistory();
+  updateInterviewStats();
+  renderInterviewAccessState();
+  syncTimerUI();
+  if (!reportOutput.value) {
+    reportOutput.value = buildReport();
+  }
+  setActiveView(currentView);
+}
+
+appNav.addEventListener("click", (event) => {
+  const button = event.target.closest(".nav-link");
+  if (!button) return;
+  setActiveView(button.dataset.view);
+});
+
+document.addEventListener("click", (event) => {
+  const jumpButton = event.target.closest("[data-jump-view]");
+  if (jumpButton) {
+    setActiveView(jumpButton.dataset.jumpView);
+    return;
+  }
+});
+
+window.addEventListener("popstate", () => {
+  const routeState = readRouteState();
+  selectedProductId = routeState.productId || null;
+  selectedOrderId = routeState.orderId || null;
+  currentView = routeState.viewId || getInitialView();
+  render();
+});
+
+logoutBtn.addEventListener("click", clearAuthAndRedirect);
+
+closePaymentModalBtn?.addEventListener("click", closePaymentModal);
+refreshPaymentStatusBtn?.addEventListener("click", async () => {
+  try {
+    await refreshPaymentStatus(paymentState.orderId);
+  } catch (_error) {
+    // handled in refreshPaymentStatus
+  }
+});
+copyPaymentCodeBtn?.addEventListener("click", async () => {
+  if (!paymentState.codeUrl) return;
+  try {
+    await navigator.clipboard.writeText(paymentState.codeUrl);
+    window.alert("支付链接已复制。");
+  } catch (_error) {
+    window.alert("复制失败，请手动扫码支付。");
+  }
+});
+paymentModal?.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLElement && event.target.dataset.closePayment === "true") {
+    closePaymentModal();
+  }
+});
+closeMaterialPreviewBtn?.addEventListener("click", closeMaterialPreviewModal);
+materialPreviewModal?.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLElement && event.target.dataset.closePreview === "true") {
+    closeMaterialPreviewModal();
+  }
+});
+closeProductManageBtn?.addEventListener("click", closeProductManageModal);
+productManageModal?.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLElement && event.target.dataset.closeManageProduct === "true") {
+    closeProductManageModal();
+  }
+});
+closeAssetManageBtn?.addEventListener("click", closeAssetManageModal);
+assetManageModal?.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLElement && event.target.dataset.closeManageAsset === "true") {
+    closeAssetManageModal();
+  }
+});
+closeOverviewDetailBtn?.addEventListener("click", closeOverviewDetailModal);
+overviewDetailModal?.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLElement && event.target.dataset.closeOverviewDetail === "true") {
+    closeOverviewDetailModal();
+  }
+});
+
+document.querySelector("#refreshMaterialsBtn")?.addEventListener("click", async () => {
+  await refreshViewData("materialsView");
+});
+
+document.querySelector("#refreshOrdersBtn")?.addEventListener("click", async () => {
+  await refreshViewData("ordersView");
+});
+
+document.querySelector("#refreshCatalogBtn")?.addEventListener("click", async () => {
+  await refreshViewData("catalogView");
+});
+
+document.querySelector("#refreshUsersBtn")?.addEventListener("click", async () => {
+  await refreshViewData("usersView");
+});
+
+document.querySelector("#refreshQuestionsBtn")?.addEventListener("click", async () => {
+  await refreshViewData("questionBankView");
+});
+
+document.querySelector("#drawAllBtn")?.addEventListener("click", () => {
+  drawAllQuestions();
+  saveState();
+  render();
+});
+
+document.querySelector("#generateReportBtn")?.addEventListener("click", () => {
+  reportOutput.value = buildReport();
+  saveState();
+  setActiveView("reportView");
+});
+
+document.querySelector("#refreshReportBtn")?.addEventListener("click", () => {
+  reportOutput.value = buildReport();
+  saveState();
+});
+
+document.querySelector("#copyReportBtn")?.addEventListener("click", async () => {
+  const text = buildReport();
+  reportOutput.value = text;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (_error) {
+    reportOutput.focus();
+    reportOutput.select();
+    document.execCommand("copy");
+  }
+});
+
+document.querySelector("#downloadReportBtn")?.addEventListener("click", () => {
+  const text = buildReport();
+  reportOutput.value = text;
+  const fileName = `${currentUser.schoolName || "复试"}-${currentUser.fullName || currentUser.username}-模拟报告.md`;
+  const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
+  URL.revokeObjectURL(url);
+});
+
+document.querySelector("#saveMockInterviewBtn")?.addEventListener("click", async () => {
+  const report = buildReport();
+  reportOutput.value = report;
+  try {
+    const result = await apiFetch("/api/mock/interviews", {
+      method: "POST",
+      body: JSON.stringify({
+        profile: appState.profile,
+        state: appState,
+        timerMs: getCurrentElapsedMs(),
+        weightedScore: computeWeightedScore().score,
+        report,
+      }),
+    });
+    window.alert(result.message || "模拟记录已保存。");
+    const interviewsResult = await apiFetch("/api/mock/interviews");
+    appData.interviews = interviewsResult.interviews || [];
+    renderInterviewHistory();
+  } catch (error) {
+    window.alert(error.message);
+  }
+});
+
+document.querySelector("#startTimerBtn")?.addEventListener("click", startTimer);
+document.querySelector("#pauseTimerBtn")?.addEventListener("click", pauseTimer);
+document.querySelector("#resetTimerBtn")?.addEventListener("click", resetTimer);
+
+["candidateName", "candidateSchool", "candidateMajor", "candidateTarget"].forEach((id) => {
+  document.querySelector(`#${id}`)?.addEventListener("input", (event) => {
+    appState.profile[id] = event.target.value;
+    saveState();
+  });
+});
+
+[
+  ["weightEnglish", "english"],
+  ["weightProfessional", "professional"],
+  ["weightProject", "project"],
+  ["weightRandom", "random"],
+].forEach(([elementId, key]) => {
+  document.querySelector(`#${elementId}`)?.addEventListener("input", (event) => {
+    const value = Number(event.target.value);
+    appState.meta.weights[key] = Number.isFinite(value) && value >= 0 ? value : 0;
+    saveState();
+    updateInterviewStats();
+  });
+});
+
+[
+  ["aiBaseUrl", "baseUrl"],
+  ["aiModel", "model"],
+  ["aiApiKey", "apiKey"],
+].forEach(([elementId, key]) => {
+  document.querySelector(`#${elementId}`)?.addEventListener("input", (event) => {
+    appState.meta.aiConfig[key] = event.target.value.trim();
+    saveState();
+    updateAiConfigStatus();
+  });
+});
+
+document.querySelector("#productSchoolSelect")?.addEventListener("change", () => {
+  syncDependentMajorSelect(document.querySelector("#productSchoolSelect"), document.querySelector("#productMajorSelect"));
+});
+
+document.querySelector("#newUserSchool")?.addEventListener("change", () => {
+  syncDependentMajorSelect(document.querySelector("#newUserSchool"), document.querySelector("#newUserMajor"));
+});
+document.querySelector("#userFilterSchool")?.addEventListener("change", async () => {
+  syncDependentMajorSelect(document.querySelector("#userFilterSchool"), document.querySelector("#userFilterMajor"), { includeAll: true });
+  renderUsers();
+});
+document.querySelector("#userFilterMajor")?.addEventListener("change", renderUsers);
+document.querySelector("#userFilterRole")?.addEventListener("change", renderUsers);
+document.querySelector("#userFilterStatus")?.addEventListener("change", renderUsers);
+document.querySelector("#questionFilterSchool")?.addEventListener("change", async () => {
+  syncDependentMajorSelect(document.querySelector("#questionFilterSchool"), document.querySelector("#questionFilterMajor"), { includeAll: true });
+  await refreshQuestionList();
+});
+document.querySelector("#questionFilterMajor")?.addEventListener("change", refreshQuestionList);
+questionSchool?.addEventListener("change", () => {
+  syncDependentMajorSelect(questionSchool, questionMajor);
+});
+questionImportSchool?.addEventListener("change", () => {
+  syncDependentMajorSelect(questionImportSchool, questionImportMajor);
+});
+
+productEditSelect?.addEventListener("change", (event) => {
+  selectedProductId = event.target.value ? String(event.target.value) : null;
+  syncRouteState();
+  hydrateCatalogProductForm(event.target.value);
+});
+document.querySelector("#cancelProductEditBtn")?.addEventListener("click", resetCatalogProductForm);
+document.querySelector("#manageProductSchool")?.addEventListener("change", () => {
+  syncDependentMajorSelect(document.querySelector("#manageProductSchool"), document.querySelector("#manageProductMajor"));
+});
+
+document.querySelector("#schoolForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const messageNode = document.querySelector("#schoolFormMessage");
+  try {
+    const result = await apiFetch("/api/admin/schools", {
+      method: "POST",
+      body: JSON.stringify({
+        name: document.querySelector("#schoolNameInput").value.trim(),
+        shortName: document.querySelector("#schoolShortNameInput").value.trim(),
+        isEnabled: true,
+      }),
+    });
+    messageNode.textContent = result.message || "学校已创建。";
+    event.target.reset();
+    await loadCatalogData();
+    await refreshRoleData();
+    render();
+  } catch (error) {
+    messageNode.textContent = error.message;
+  }
+});
+
+document.querySelector("#majorForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const messageNode = document.querySelector("#majorFormMessage");
+  try {
+    const result = await apiFetch("/api/admin/majors", {
+      method: "POST",
+      body: JSON.stringify({
+        schoolId: document.querySelector("#majorSchoolSelect").value,
+        name: document.querySelector("#majorNameInput").value.trim(),
+        code: document.querySelector("#majorCodeInput").value.trim(),
+        isEnabled: true,
+      }),
+    });
+    messageNode.textContent = result.message || "专业已创建。";
+    event.target.reset();
+    await loadCatalogData();
+    await refreshRoleData();
+    render();
+  } catch (error) {
+    messageNode.textContent = error.message;
+  }
+});
+
+document.querySelector("#productForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const messageNode = document.querySelector("#productFormMessage");
+  try {
+    const payload = {
+      schoolId: document.querySelector("#productSchoolSelect").value,
+      majorId: document.querySelector("#productMajorSelect").value,
+      title: document.querySelector("#productTitleInput").value.trim(),
+      subtitle: document.querySelector("#productSubtitleInput").value.trim(),
+      description: document.querySelector("#productDescriptionInput").value.trim(),
+      sellingPoints: parseListTextarea(document.querySelector("#productSellingPointsInput").value),
+      targetStudents: document.querySelector("#productTargetStudentsInput").value.trim(),
+      materialOutline: parseListTextarea(document.querySelector("#productMaterialOutlineInput").value),
+      serviceNotes: parseListTextarea(document.querySelector("#productServiceNotesInput").value),
+      faqItems: parseFaqTextarea(document.querySelector("#productFaqItemsInput").value),
+      price: Number(document.querySelector("#productPriceInput").value || 0),
+      status: document.querySelector("#productStatusInput").value,
+    };
+    const result = await apiFetch(editingCatalogProductId ? `/api/admin/products/${editingCatalogProductId}` : "/api/admin/products", {
+      method: editingCatalogProductId ? "PUT" : "POST",
+      body: JSON.stringify({
+        ...payload,
+      }),
+    });
+    messageNode.textContent = result.message || "资料包已创建。";
+    resetCatalogProductForm();
+    await refreshRoleData();
+    render();
+  } catch (error) {
+    messageNode.textContent = error.message;
+  }
+});
+
+document.querySelector("#productAssetForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const file = document.querySelector("#productAssetFile").files[0];
+  const messageNode = document.querySelector("#productAssetMessage");
+  if (!file) {
+    messageNode.textContent = "请选择图片文件。";
+    return;
+  }
+  try {
+    const assetUrl = await readFileAsDataUrl(file);
+    const result = await apiFetch(`/api/admin/products/${document.querySelector("#productAssetProductSelect").value}/assets`, {
+      method: "POST",
+      body: JSON.stringify({
+        title: document.querySelector("#productAssetTitle").value.trim(),
+        assetType: document.querySelector("#productAssetType").value,
+        assetUrl,
+      }),
+    });
+    messageNode.textContent = result.message || "图片已上传。";
+    event.target.reset();
+    await refreshRoleData();
+    render();
+  } catch (error) {
+    messageNode.textContent = error.message;
+  }
+});
+
+document.querySelector("#createUserForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const messageNode = document.querySelector("#createUserMessage");
+  try {
+    const result = await apiFetch("/api/users", {
+      method: "POST",
+      body: JSON.stringify({
+        username: document.querySelector("#newUsername").value.trim(),
+        password: document.querySelector("#newPassword").value,
+        fullName: document.querySelector("#newFullName").value.trim(),
+        phone: document.querySelector("#newPhone").value.trim(),
+        role: document.querySelector("#newRole").value,
+        schoolId: document.querySelector("#newUserSchool").value || null,
+        majorId: document.querySelector("#newUserMajor").value || null,
+      }),
+    });
+    messageNode.textContent = result.message || "用户创建成功。";
+    event.target.reset();
+    await refreshRoleData();
+    render();
+  } catch (error) {
+    messageNode.textContent = error.message;
+  }
+});
+
+productManageForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const productId = document.querySelector("#manageProductId").value;
+    const existingProduct = productId ? getManageProductById(productId) : null;
+    const payload = {
+      schoolId:
+        currentUser.role === "admin"
+          ? document.querySelector("#manageProductSchool").value
+          : existingProduct?.schoolId || currentUser.agentAssignment?.schoolId || currentUser.schoolId,
+      majorId:
+        currentUser.role === "admin"
+          ? document.querySelector("#manageProductMajor").value
+          : existingProduct?.majorId || currentUser.agentAssignment?.majorId || currentUser.majorId,
+      title: document.querySelector("#manageProductTitle").value.trim(),
+      subtitle: document.querySelector("#manageProductSubtitle").value.trim(),
+      description: document.querySelector("#manageProductDescription").value.trim(),
+      sellingPoints: parseListTextarea(document.querySelector("#manageSellingPoints").value),
+      targetStudents: document.querySelector("#manageTargetStudents").value.trim(),
+      materialOutline: parseListTextarea(document.querySelector("#manageMaterialOutline").value),
+      serviceNotes: parseListTextarea(document.querySelector("#manageServiceNotes").value),
+      faqItems: parseFaqTextarea(document.querySelector("#manageFaqItems").value),
+      price: Number(document.querySelector("#manageProductPrice").value || 0),
+      status: currentUser.role === "admin" ? document.querySelector("#manageProductStatus").value : existingProduct?.status || "draft",
+      wechatEnabled: Number(document.querySelector("#manageWechatEnabled").value || 1),
+      reviewComment: document.querySelector("#manageReviewComment").value.trim(),
+    };
+    const endpoint =
+      currentUser.role === "admin"
+        ? productId
+          ? `/api/admin/products/${productId}`
+          : "/api/admin/products"
+        : productId
+          ? `/api/agent/products/${productId}`
+          : "/api/agent/products";
+    const method = currentUser.role === "admin" ? (productId ? "PUT" : "POST") : productId ? "PUT" : "POST";
+    const result = await apiFetch(endpoint, {
+      method,
+      body: JSON.stringify(payload),
+    });
+    productManageMessage.textContent = result.message || "资料商品已保存。";
+    const nextProductId = productId || result.productId || "";
+    await refreshRoleData();
+    render();
+    if (!productId && nextProductId) {
+      closeProductManageModal();
+      openAssetManageModal(nextProductId);
+      return;
+    }
+    window.setTimeout(closeProductManageModal, 300);
+  } catch (error) {
+    productManageMessage.textContent = error.message;
+  }
+});
+
+openAssetManageFromProductBtn?.addEventListener("click", () => {
+  const productId = document.querySelector("#manageProductId").value;
+  if (!productId) {
+    productManageMessage.textContent = "请先创建资料，再上传封面和预览图。";
+    return;
+  }
+  closeProductManageModal();
+  openAssetManageModal(productId);
+});
+
+submitProductReviewBtn?.addEventListener("click", async () => {
+  const productId = document.querySelector("#manageProductId").value;
+  if (!productId) return;
+  try {
+    const result = await apiFetch(`/api/agent/products/${productId}/submit`, { method: "POST" });
+    productManageMessage.textContent = result.message || "资料已提交审核。";
+    await refreshRoleData();
+    render();
+    window.setTimeout(closeProductManageModal, 300);
+  } catch (error) {
+    productManageMessage.textContent = error.message;
+  }
+});
+
+approveProductBtn?.addEventListener("click", async () => {
+  const productId = document.querySelector("#manageProductId").value;
+  if (!productId) return;
+  try {
+    const result = await apiFetch(`/api/admin/products/${productId}/approve`, { method: "POST" });
+    productManageMessage.textContent = result.message || "资料已审批通过。";
+    await refreshRoleData();
+    render();
+    window.setTimeout(closeProductManageModal, 300);
+  } catch (error) {
+    productManageMessage.textContent = error.message;
+  }
+});
+
+rejectProductBtn?.addEventListener("click", async () => {
+  const productId = document.querySelector("#manageProductId").value;
+  if (!productId) return;
+  const reviewComment = document.querySelector("#manageReviewComment").value.trim();
+  if (!reviewComment) {
+    productManageMessage.textContent = "驳回时请填写审核备注，方便代理修改。";
+    return;
+  }
+  try {
+    const result = await apiFetch(`/api/admin/products/${productId}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ reviewComment }),
+    });
+    productManageMessage.textContent = result.message || "资料已驳回。";
+    await refreshRoleData();
+    render();
+    window.setTimeout(closeProductManageModal, 300);
+  } catch (error) {
+    productManageMessage.textContent = error.message;
+  }
+});
+
+deleteProductBtn?.addEventListener("click", async () => {
+  const productId = document.querySelector("#manageProductId").value;
+  if (!productId) return;
+  const confirmed = window.confirm(currentUser.role === "admin" ? "确认删除这条已驳回资料吗？删除后代理需要重新上传。" : "确认删除这条资料卡片吗？删除后需要重新创建。");
+  if (!confirmed) return;
+  try {
+    const endpoint = currentUser.role === "admin" ? `/api/admin/products/${productId}` : `/api/agent/products/${productId}`;
+    const result = await apiFetch(endpoint, { method: "DELETE" });
+    productManageMessage.textContent = result.message || "资料已删除。";
+    await refreshRoleData();
+    render();
+    window.setTimeout(closeProductManageModal, 300);
+  } catch (error) {
+    productManageMessage.textContent = error.message;
+  }
+});
+
+archiveProductBtn?.addEventListener("click", async () => {
+  const productId = document.querySelector("#manageProductId").value;
+  if (!productId) return;
+  try {
+    const result = await apiFetch(`/api/agent/products/${productId}/archive`, { method: "POST" });
+    productManageMessage.textContent = result.message || "资料已归档。";
+    await refreshRoleData();
+    render();
+    window.setTimeout(closeProductManageModal, 300);
+  } catch (error) {
+    productManageMessage.textContent = error.message;
+  }
+});
+
+assetManageForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const file = document.querySelector("#manageAssetFile").files[0];
+  if (!file) {
+    assetManageMessage.textContent = "请选择图片文件。";
+    return;
+  }
+  try {
+    const productId = document.querySelector("#manageAssetProductId").value;
+    const assetUrl = await readFileAsDataUrl(file);
+    const endpoint =
+      currentUser.role === "admin"
+        ? `/api/admin/products/${productId}/assets`
+        : `/api/agent/products/${productId}/assets`;
+    const result = await apiFetch(endpoint, {
+      method: "POST",
+      body: JSON.stringify({
+        title: document.querySelector("#manageAssetTitle").value.trim(),
+        assetType: document.querySelector("#manageAssetType").value,
+        assetUrl,
+      }),
+    });
+    assetManageMessage.textContent = result.message || "图片已上传。";
+    event.target.reset();
+    document.querySelector("#manageAssetProductId").value = productId;
+    await refreshRoleData();
+    renderAgentAssetList(productId);
+  } catch (error) {
+    assetManageMessage.textContent = error.message;
+  }
+});
+
+questionForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const payload = {
+    schoolId: currentUser.role === "admin" ? questionSchool?.value || null : currentUser.agentAssignment?.schoolId || currentUser.schoolId,
+    majorId: currentUser.role === "admin" ? questionMajor?.value || null : currentUser.agentAssignment?.majorId || currentUser.majorId,
+    stageId: document.querySelector("#questionStage").value,
+    category: document.querySelector("#questionCategory").value.trim(),
+    question: document.querySelector("#questionText").value.trim(),
+    subtitle: document.querySelector("#questionSubtitle").value.trim(),
+    answer: document.querySelector("#questionAnswer").value.trim(),
+  };
+  const messageNode = document.querySelector("#questionFormMessage");
+  if (!payload.stageId || !payload.category || !payload.question || !payload.subtitle || !payload.answer) {
+    messageNode.textContent = "请把题目表单填写完整。";
+    return;
+  }
+  try {
+    const endpointBase = currentUser.role === "admin" ? "/api/admin/questions" : "/api/agent/questions";
+    const result = await apiFetch(editingQuestionId ? `${endpointBase}/${editingQuestionId}` : endpointBase, {
+      method: editingQuestionId ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    });
+    messageNode.textContent = result.message || "题目保存成功。";
+    await loadQuestionData();
+    ensureAllStagesReady();
+    await refreshQuestionList();
+    render();
+    window.setTimeout(closeQuestionManageModal, 250);
+  } catch (error) {
+    messageNode.textContent = error.message;
+  }
+});
+
+document.querySelector("#cancelQuestionEditBtn")?.addEventListener("click", resetQuestionForm);
+document.querySelector("#questionFilterStage")?.addEventListener("change", refreshQuestionList);
+document.querySelector("#questionKeyword")?.addEventListener("input", refreshQuestionList);
+openQuestionCreateBtn?.addEventListener("click", () => openQuestionManageModal());
+openQuestionImportBtn?.addEventListener("click", openQuestionImportModal);
+closeQuestionManageBtn?.addEventListener("click", closeQuestionManageModal);
+closeQuestionImportBtn?.addEventListener("click", closeQuestionImportModal);
+questionManageModal?.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLElement && event.target.dataset.closeQuestionManage === "true") {
+    closeQuestionManageModal();
+  }
+});
+questionImportModal?.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLElement && event.target.dataset.closeQuestionImport === "true") {
+    closeQuestionImportModal();
+  }
+});
+
+questionImportForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const messageNode = document.querySelector("#questionImportMessage");
+  try {
+    const file = questionImportFile?.files?.[0] || null;
+    const payload = {
+      schoolId: currentUser.role === "admin" ? questionImportSchool?.value || null : currentUser.agentAssignment?.schoolId || currentUser.schoolId,
+      majorId: currentUser.role === "admin" ? questionImportMajor?.value || null : currentUser.agentAssignment?.majorId || currentUser.majorId,
+      stageId: document.querySelector("#questionImportStage").value,
+      rawText: document.querySelector("#questionImportText").value.trim(),
+      useAiCleaning: document.querySelector("#questionImportAiMode").value === "on",
+    };
+    if (file) {
+      payload.uploadedFile = {
+        fileName: file.name,
+        dataUrl: await readFileAsDataUrl(file),
+      };
+    }
+    const endpoint = currentUser.role === "admin" ? "/api/admin/questions/import" : "/api/agent/questions/import";
+    const result = await apiFetch(endpoint, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    messageNode.textContent = result.message || "题库导入成功。";
+    await loadQuestionData();
+    ensureAllStagesReady();
+    await refreshQuestionList();
+    render();
+    window.setTimeout(closeQuestionImportModal, 300);
+  } catch (error) {
+    messageNode.textContent = error.message;
+  }
+});
+
+questionList?.addEventListener("click", async (event) => {
+  if (event.target.classList.contains("edit-question-btn")) {
+    const item = event.target.closest(".question-item");
+    openQuestionManageModal({
+      id: item.dataset.id,
+      schoolId: item.dataset.schoolId,
+      majorId: item.dataset.majorId,
+      stageId: item.dataset.stageId,
+      category: item.dataset.category,
+      question: item.dataset.question,
+      subtitle: item.dataset.subtitle,
+      answer: item.dataset.answer,
+    });
+    return;
+  }
+  if (event.target.classList.contains("delete-question-btn")) {
+    const item = event.target.closest(".question-item");
+    const confirmed = window.confirm(`确认删除题目吗？\n\n${item.dataset.question}`);
+    if (!confirmed) return;
+    try {
+      const endpoint = currentUser.role === "admin" ? `/api/admin/questions/${item.dataset.id}` : `/api/agent/questions/${item.dataset.id}`;
+      const result = await apiFetch(endpoint, { method: "DELETE" });
+      window.alert(result.message || "题目已删除。");
+      await loadQuestionData();
+      ensureAllStagesReady();
+      await refreshQuestionList();
+      render();
+    } catch (error) {
+      window.alert(error.message);
+    }
+  }
+});
+
+userList?.addEventListener("click", async (event) => {
+  if (event.target.classList.contains("reset-password-btn")) {
+    const userId = event.target.dataset.userId;
+    const input = event.target.closest(".user-item").querySelector(".reset-password-input");
+    if (!input.value) {
+      window.alert("请先输入新密码。");
+      return;
+    }
+    try {
+      const result = await apiFetch(`/api/users/${userId}/password`, {
+        method: "PUT",
+        body: JSON.stringify({ password: input.value }),
+      });
+      input.value = "";
+      window.alert(result.message || "密码更新成功。");
+    } catch (error) {
+      window.alert(error.message);
+    }
+    return;
+  }
+  if (event.target.classList.contains("save-status-btn")) {
+    const userId = event.target.dataset.userId;
+    const item = event.target.closest(".user-item");
+    const status = item.querySelector(".status-select")?.value || "active";
+    const reviewNote = item.querySelector(".review-note-input")?.value.trim() || "";
+    try {
+      const result = await apiFetch(`/api/users/${userId}/status`, {
+        method: "PUT",
+        body: JSON.stringify({ status, reviewNote }),
+      });
+      window.alert(result.message || "状态更新成功。");
+      await refreshRoleData();
+      render();
+    } catch (error) {
+      window.alert(error.message);
+    }
+    return;
+  }
+  if (event.target.classList.contains("delete-user-btn")) {
+    const userId = event.target.dataset.userId;
+    const confirmed = window.confirm(`确认删除用户 ${event.target.dataset.username} 吗？`);
+    if (!confirmed) return;
+    try {
+      const result = await apiFetch(`/api/users/${userId}`, { method: "DELETE" });
+      window.alert(result.message || "用户已删除。");
+      await refreshRoleData();
+      render();
+    } catch (error) {
+      window.alert(error.message);
+    }
+  }
+});
+
+userList?.addEventListener("change", async (event) => {
+  if (!event.target.classList.contains("role-select")) return;
+  try {
+    const result = await apiFetch(`/api/users/${event.target.dataset.userId}/role`, {
+      method: "PUT",
+      body: JSON.stringify({ role: event.target.value }),
+    });
+    window.alert(result.message || "角色更新成功。");
+    await refreshRoleData();
+    render();
+  } catch (error) {
+    window.alert(error.message);
+  }
+});
+
+catalogSummaryList?.addEventListener("click", async (event) => {
+  if (!event.target.classList.contains("toggle-major-status-btn")) return;
+  const majorId = event.target.dataset.majorId;
+  const major = appData.majors.find((item) => String(item.id) === String(majorId));
+  if (!major) return;
+  try {
+    const result = await apiFetch(`/api/admin/majors/${majorId}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        schoolId: major.schoolId,
+        name: major.name,
+        code: major.code,
+        isEnabled: !major.isEnabled,
+      }),
+    });
+    window.alert(result.message || "专业状态已更新。");
+    await refreshRoleData();
+    render();
+  } catch (error) {
+    window.alert(error.message);
+  }
+});
+
+studentMaterialPanel?.addEventListener("click", async (event) => {
+  if (event.target.classList.contains("preview-material-btn")) {
+    openMaterialPreviewModal(event.target.dataset.productId);
+    return;
+  }
+  if (event.target.classList.contains("create-order-btn")) {
+    try {
+      const result = await apiFetch("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({ productId: event.target.dataset.productId }),
+      });
+      if (result.order?.id) {
+        selectOrder(result.order.id, { linkProduct: true });
+      }
+      window.alert(result.message || "订单已创建。");
+      await refreshRoleData();
+      render();
+    } catch (error) {
+      window.alert(error.message);
+    }
+    return;
+  }
+  if (event.target.classList.contains("pay-order-btn")) {
+    try {
+      selectOrder(event.target.dataset.orderId, { linkProduct: true });
+      await openPaymentModal(event.target.dataset.orderId);
+    } catch (error) {
+      if (error.message && /未完成微信支付正式配置/.test(error.message)) {
+        const missing = appData.runtimeConfig?.wechatPaymentMissingFields?.length
+          ? `\n缺少配置：${appData.runtimeConfig.wechatPaymentMissingFields.join("、")}`
+          : "";
+        window.alert(`${error.message}${missing}`);
+      } else {
+        window.alert(error.message);
+      }
+    }
+    return;
+  }
+  if (event.target.classList.contains("view-linked-order-btn")) {
+    openLinkedOrder(event.target.dataset.orderId);
+    return;
+  }
+  if (event.target.classList.contains("bind-wechat-btn")) {
+    if (currentUser.wechatBound) {
+      window.alert("当前账号已经绑定微信。");
+      return;
+    }
+    const mockOpenid = `mock-openid-${Date.now()}`;
+    try {
+      const result = await apiFetch("/api/auth/wechat/bind", {
+        method: "POST",
+        body: JSON.stringify({ openid: mockOpenid, unionid: `mock-unionid-${Date.now()}` }),
+      });
+      window.alert(result.message || "微信绑定成功。");
+      await hydrateSession();
+      render();
+    } catch (error) {
+      window.alert(error.message);
+    }
+  }
+});
+
+managementMaterialPanel?.addEventListener("click", (event) => {
+  if (event.target.classList.contains("manage-create-btn")) {
+    openProductManageModal();
+    return;
+  }
+  if (event.target.classList.contains("manage-edit-btn")) {
+    openProductManageModal(event.target.dataset.productId);
+    return;
+  }
+  if (event.target.classList.contains("manage-submit-btn")) {
+    const productId = event.target.dataset.productId;
+    apiFetch(`/api/agent/products/${productId}/submit`, { method: "POST" })
+      .then(async (result) => {
+        window.alert(result.message || "资料已提交审核。");
+        await refreshRoleData();
+        render();
+      })
+      .catch((error) => window.alert(error.message));
+    return;
+  }
+  if (event.target.classList.contains("manage-archive-btn")) {
+    const confirmed = window.confirm("确认归档这条资料卡片吗？归档后学生端不会显示。");
+    if (!confirmed) return;
+    apiFetch(`/api/agent/products/${event.target.dataset.productId}/archive`, { method: "POST" })
+      .then(async (result) => {
+        window.alert(result.message || "资料已归档。");
+        await refreshRoleData();
+        render();
+      })
+      .catch((error) => window.alert(error.message));
+    return;
+  }
+  if (event.target.classList.contains("manage-assets-btn")) {
+    openAssetManageModal(event.target.dataset.productId);
+    return;
+  }
+  if (event.target.classList.contains("manage-delete-btn")) {
+    const confirmed = window.confirm(currentUser.role === "admin" ? "确认删除这条已驳回资料吗？删除后代理需要重新上传。" : "确认删除这条资料卡片吗？");
+    if (!confirmed) return;
+    const endpoint = currentUser.role === "admin" ? `/api/admin/products/${event.target.dataset.productId}` : `/api/agent/products/${event.target.dataset.productId}`;
+    apiFetch(endpoint, { method: "DELETE" })
+      .then(async (result) => {
+        window.alert(result.message || "资料已删除。");
+        await refreshRoleData();
+        render();
+      })
+      .catch((error) => window.alert(error.message));
+  }
+});
+
+statsRow?.addEventListener("click", (event) => {
+  const card = event.target.closest(".overview-stat-card");
+  if (!card) return;
+  openOverviewDetailModal({
+    label: card.dataset.label,
+    detail: card.dataset.detail,
+    jumpView: card.dataset.jumpView,
+    jumpLabel: card.dataset.jumpLabel,
+  });
+});
+
+manageAssetList?.addEventListener("click", async (event) => {
+  if (event.target.classList.contains("set-cover-asset-btn")) {
+    try {
+      const endpoint = currentUser.role === "admin" ? `/api/admin/assets/${event.target.dataset.assetId}/set-cover` : `/api/agent/assets/${event.target.dataset.assetId}/set-cover`;
+      const result = await apiFetch(endpoint, { method: "POST" });
+      window.alert(result.message || "封面图片已更新。");
+      await refreshRoleData();
+      renderAgentAssetList(document.querySelector("#manageAssetProductId").value);
+    } catch (error) {
+      window.alert(error.message);
+    }
+    return;
+  }
+  if (!event.target.classList.contains("delete-asset-btn")) return;
+  const confirmed = window.confirm("确认删除这张图片吗？");
+  if (!confirmed) return;
+  try {
+    const endpoint = currentUser.role === "admin" ? `/api/admin/assets/${event.target.dataset.assetId}` : `/api/agent/assets/${event.target.dataset.assetId}`;
+    const result = await apiFetch(endpoint, { method: "DELETE" });
+    window.alert(result.message || "图片已删除。");
+    await refreshRoleData();
+    renderAgentAssetList(document.querySelector("#manageAssetProductId").value);
+  } catch (error) {
+    window.alert(error.message);
+  }
+});
+
+orderList?.addEventListener("click", async (event) => {
+  const orderTrigger = event.target.closest(".student-order-trigger");
+  if (orderTrigger?.dataset.orderId) {
+    selectOrder(orderTrigger.dataset.orderId, { linkProduct: true });
+    renderOrders();
+    return;
+  }
+  const orderCard = event.target.closest(".order-item");
+  if (orderCard && !event.target.closest("button")) {
+    selectOrder(orderCard.dataset.orderId, { linkProduct: true });
+    renderOrders();
+    return;
+  }
+  if (event.target.classList.contains("view-order-product-btn")) {
+    openLinkedProduct(event.target.dataset.productId, { orderId: event.target.dataset.orderId });
+    return;
+  }
+  if (event.target.classList.contains("focus-order-btn")) {
+    selectOrder(event.target.dataset.orderId, { linkProduct: true });
+    renderOrders();
+    return;
+  }
+  if (event.target.classList.contains("pay-order-btn")) {
+    try {
+      selectOrder(event.target.dataset.orderId, { linkProduct: true });
+      await openPaymentModal(event.target.dataset.orderId);
+    } catch (error) {
+      if (error.message && /未完成微信支付正式配置/.test(error.message)) {
+        const missing = appData.runtimeConfig?.wechatPaymentMissingFields?.length
+          ? `\n缺少配置：${appData.runtimeConfig.wechatPaymentMissingFields.join("、")}`
+          : "";
+        window.alert(`${error.message}${missing}`);
+      } else {
+        window.alert(error.message);
+      }
+    }
+    return;
+  }
+  if (event.target.classList.contains("confirm-order-btn")) {
+    try {
+      selectOrder(event.target.dataset.orderId, { linkProduct: true });
+      const result = await apiFetch(`/api/agent/orders/${event.target.dataset.orderId}/confirm`, { method: "POST" });
+      window.alert(result.message || "订单已确认。");
+      await refreshRoleData();
+      render();
+    } catch (error) {
+      window.alert(error.message);
+    }
+  }
+});
 
 function getSpeechRecognitionCtor() {
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -2011,31 +3752,25 @@ function toggleVoiceInput(stageId, slotIndex, card) {
     window.alert("当前浏览器不支持语音输入，建议使用最新版 Chrome。");
     return;
   }
-
   const requestKey = `${stageId}-${slotIndex}`;
   if (activeDictationKey === requestKey && activeRecognition) {
     stopVoiceInput();
+    render();
     return;
   }
-
   stopVoiceInput();
   const textarea = card.querySelector(".teacher-input");
   const recognition = new recognitionCtor();
   recognition.lang = "zh-CN";
   recognition.interimResults = true;
   recognition.continuous = true;
-
   const originalValue = textarea.value.trim();
   activeDictationKey = requestKey;
   activeRecognition = recognition;
-  activeDictationTextarea = textarea;
   render();
 
   recognition.onresult = (event) => {
-    const transcript = Array.from(event.results)
-      .map((result) => result[0]?.transcript || "")
-      .join("")
-      .trim();
+    const transcript = Array.from(event.results).map((result) => result[0]?.transcript || "").join("").trim();
     textarea.value = originalValue ? `${originalValue}\n${transcript}` : transcript;
     const record = ensureRecord(stageId, slotIndex);
     record.teacherInput = textarea.value;
@@ -2060,26 +3795,28 @@ function stopVoiceInput() {
   }
   activeRecognition = null;
   activeDictationKey = null;
-  activeDictationTextarea = null;
+}
+
+function pickEnglishVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  return voices.find((voice) => /^en/i.test(voice.lang)) || null;
 }
 
 function toggleQuestionSpeech(stageId, slotIndex, text) {
   const speechKey = `${stageId}-${slotIndex}`;
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-    window.alert("当前浏览器不支持语音朗读。建议使用 Chrome 或 Safari 打开页面。");
+    window.alert("当前浏览器不支持语音朗读。");
     return;
   }
-
   if (activeSpeechKey === speechKey && window.speechSynthesis.speaking) {
     stopQuestionSpeech();
+    render();
     return;
   }
-
   stopQuestionSpeech();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "en-US";
   utterance.rate = 0.92;
-  utterance.pitch = 1;
   utterance.voice = pickEnglishVoice();
   utterance.onend = () => {
     activeSpeechKey = null;
@@ -2089,7 +3826,6 @@ function toggleQuestionSpeech(stageId, slotIndex, text) {
     activeSpeechKey = null;
     render();
   };
-
   activeSpeechKey = speechKey;
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(utterance);
@@ -2102,270 +3838,121 @@ function stopQuestionSpeech() {
   }
 }
 
-function pickEnglishVoice() {
-  const voices = window.speechSynthesis.getVoices();
-  return (
-    voices.find((voice) => /en[-_](US|GB|AU)/i.test(voice.lang)) ||
-    voices.find((voice) => /^en/i.test(voice.lang)) ||
-    null
-  );
-}
-
-function buildReport() {
-  const date = new Date();
-  const weighted = computeWeightedScore();
-  const timerMinutes = Math.round(getCurrentElapsedMs() / 60000);
-  const header = [
-    "# 浙江师范大学计算机复试模拟点评报告",
-    "",
-    `- 生成时间：${date.toLocaleString("zh-CN", { hour12: false })}`,
-    `- 考生姓名：${appState.profile.candidateName?.trim() || "未填写"}`,
-    `- 本科院校：${appState.profile.candidateSchool?.trim() || "未填写"}`,
-    `- 本科专业：${appState.profile.candidateMajor?.trim() || "未填写"}`,
-    `- 报考方向：${appState.profile.candidateTarget?.trim() || "未填写"}`,
-    `- 本轮用时：${formatDuration(getCurrentElapsedMs())}${timerMinutes ? `（约 ${timerMinutes} 分钟）` : ""}`,
-    `- 加权总分：${weighted.score.toFixed(1)} / 100`,
-    `- 阶段权重：英语 ${appState.meta.weights.english} / 专业课 ${appState.meta.weights.professional} / 毕设 ${appState.meta.weights.project} / 随机问答 ${appState.meta.weights.random}`,
-    "",
-  ];
-
-  const stageBlocks = [];
-  const allIssues = [];
-  const strengths = [];
-  const weakQuestions = [];
-  let totalScore = 0;
-  let totalCount = 0;
-
-  stageConfigs.forEach((stage) => {
-    const records = appState.stages[stage.id] || [];
-    const lines = [`## ${stage.title}`, ""];
-    let stageScore = 0;
-
-    records.forEach((record, index) => {
-      const question = getQuestion(stage.id, record.questionId);
-      const detectedIssues = gatherIssues(record);
-      allIssues.push(...detectedIssues);
-      totalScore += Number(record.score || 0);
-      totalCount += 1;
-      stageScore += Number(record.score || 0);
-
-      if (record.score >= 4 && record.verdict !== "危险") {
-        strengths.push(
-          `${stage.title} 第 ${index + 1} 题《${question.question}》表现较好，${
-            getTeacherInput(record) || "整体较稳，结构和表达完成度都不错。"
-          }`,
-        );
-      }
-
-      if (record.score <= 3 || detectedIssues.length > 0 || record.verdict === "危险") {
-        weakQuestions.push({
-          stage: stage.title,
-          question: question.question,
-          score: record.score,
-          issues: detectedIssues,
-          notes: getTeacherInput(record) || "现场记录较少，建议补充。"
-        });
-      }
-
-      lines.push(`### Q${index + 1}. ${question.question}`);
-      lines.push(`- 分类：${question.category}`);
-      lines.push(`- 评分：${record.score} / 5`);
-      lines.push(`- 判断：${record.verdict}`);
-      lines.push(`- 问题标签：${detectedIssues.length ? detectedIssues.join("、") : "暂无明显标签"}`);
-      lines.push(`- 老师输入：${getTeacherInput(record) || "未记录"}`);
-      lines.push(`- AI 生成问题：${record.aiWeaknesses || "未生成"}`);
-      lines.push(`- AI 生成解决建议：${record.aiSuggestions || "未生成"}`);
-      lines.push("");
-    });
-
-    const stageAverage = records.length ? (stageScore / records.length).toFixed(1) : "0.0";
-    lines.splice(1, 0, `- 阶段均分：${stageAverage} / 5`, `- 阶段权重：${appState.meta.weights[stage.id] ?? 0}`, "");
-    stageBlocks.push(lines.join("\n"));
-  });
-
-  const mergedIssues = summarizeIssues(allIssues);
-  const overallAverage = totalCount ? (totalScore / totalCount).toFixed(1) : "0.0";
-  const overallLevel = overallAverage >= 4.2 ? "表现较强，具备较好的复试通过竞争力。" : overallAverage >= 3.4 ? "基础中等偏上，但仍有明显补强空间。" : "当前通过风险偏高，需要系统补课与高频模拟。";
-  const solutions = mergedIssues.slice(0, 6).map((issue) => `- ${issue}：${issueSolutions[issue] || "建议专项整理该类题目并进行录音复盘。"}`);
-
-  const summaryBlock = [
-    "## 综合评价",
-    "",
-    `- 总体均分：${overallAverage} / 5`,
-    `- 加权总分：${weighted.score.toFixed(1)} / 100`,
-    `- 总体判断：${overallLevel}`,
-    `- 主要问题：${mergedIssues.length ? mergedIssues.join("、") : "当前未记录明显共性问题，建议继续通过追问验证深度。"}`,
-    "",
-    "## 亮点总结",
-    "",
-    ...(strengths.length ? strengths.slice(0, 4).map((item) => `- ${item}`) : ["- 暂未记录到特别突出的稳定强项，建议在下次模拟中重点标记表现好的题目。"]),
-    "",
-    "## 重点短板",
-    "",
-    ...(weakQuestions.length
-      ? weakQuestions.slice(0, 6).map(
-          (item, index) =>
-            `${index + 1}. [${item.stage}] ${item.question}，评分 ${item.score} / 5；主要问题：${
-              item.issues.length ? item.issues.join("、") : "表达或深度仍需补强"
-            }；备注：${item.notes}`,
-        )
-      : ["1. 本轮记录中没有明显弱项，但建议继续提高追问强度，验证真实上限。"]),
-    "",
-    "## 改进方案",
-    "",
-    ...(solutions.length ? solutions : ["- 建议继续扩大题量、增加限时追问，并把回答录音后逐题复盘。"]),
-    "",
-    "## 考前 48 小时建议",
-    "",
-    "- 先把英语自我介绍、报考动机、优缺点三类题压缩成 60 到 90 秒稳定表达，不再临时扩充新内容。",
-    "- 专业课优先回顾最高频题：进程线程、死锁、TCP/UDP、三次握手四次挥手、事务 ACID、链表与顺序表、快速排序。",
-    "- 毕设和项目题只准备固定框架：做什么、为什么这么做、你负责什么、效果如何、哪里还能优化。",
-    "- AI 热点只保留少量高频观点：大模型影响、RAG、Agent、幻觉问题，保证每题都能说出定义、价值和风险。",
-    "- 最后再做 1 到 2 次完整限时模拟，重点纠正卡壳、答太散、定义不清，不建议再拉长学习战线。",
-    "",
-  ];
-
-  return [...header, summaryBlock.join("\n"), ...stageBlocks].join("\n");
-}
-
-function summarizeIssues(issues) {
-  const countMap = new Map();
-  issues.forEach((issue) => {
-    countMap.set(issue, (countMap.get(issue) || 0) + 1);
-  });
-
-  return [...countMap.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([issue]) => issue);
-}
-
-function computeStageAverage(stageId) {
-  const records = appState.stages[stageId] || [];
-  if (!records.length) return 0;
-  return records.reduce((sum, record) => sum + Number(record.score || 0), 0) / records.length;
-}
-
-function computeWeightedScore() {
-  const weights = appState.meta.weights;
-  const totalWeight = Object.values(weights).reduce((sum, value) => sum + Number(value || 0), 0);
-  if (totalWeight <= 0) {
-    return { totalWeight, score: 0 };
+async function enrichAiFeedback(stageId, slotIndex) {
+  const record = ensureRecord(stageId, slotIndex);
+  const question = getQuestion(stageId, record.questionId);
+  if (!record.teacherInput.trim()) {
+    window.alert("请先输入老师点评，再让 AI 整理。");
+    return;
   }
-
-  const weightedRaw = stageConfigs.reduce((sum, stage) => {
-    const stageAverage = computeStageAverage(stage.id);
-    const weight = Number(weights[stage.id] || 0);
-    return sum + (stageAverage / 5) * weight;
-  }, 0);
-
-  return {
-    totalWeight,
-    score: (weightedRaw / totalWeight) * 100,
-  };
-}
-
-function getCurrentElapsedMs() {
-  const timer = appState.meta.timer;
-  if (!timer.running || !timer.startedAt) {
-    return Number(timer.elapsedMs || 0);
+  const config = appState.meta.aiConfig || DEFAULT_AI_CONFIG;
+  if (!config.baseUrl || !config.apiKey || !config.model) {
+    const result = buildAiFeedback(stageId, question, record);
+    record.aiWeaknesses = result.weaknesses;
+    record.aiSuggestions = result.suggestions;
+    saveState();
+    render();
+    return;
   }
-  return Number(timer.elapsedMs || 0) + (Date.now() - timer.startedAt);
-}
-
-function formatDuration(ms) {
-  const safeMs = Math.max(0, Number(ms || 0));
-  const totalSeconds = Math.floor(safeMs / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  const hours = Math.floor(minutes / 60);
-  const remainMinutes = minutes % 60;
-
-  if (hours > 0) {
-    return `${String(hours).padStart(2, "0")}:${String(remainMinutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-  }
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
-function syncTimerUI() {
-  const timer = appState.meta.timer;
-  const elapsed = getCurrentElapsedMs();
-  timerDisplay.textContent = formatDuration(elapsed);
-  timerStatus.textContent = timer.running ? "进行中" : timer.elapsedMs > 0 ? "已暂停" : "未开始";
-
-  if (elapsed < TARGET_DURATION_MIN_MS) {
-    timerGuide.textContent = "建议总时长控制在 15-20 分钟，当前还偏短。";
-  } else if (elapsed <= TARGET_DURATION_MAX_MS) {
-    timerGuide.textContent = "当前时长处于建议区间内。";
-  } else {
-    timerGuide.textContent = "已经超过建议时长，后续追问建议收紧。";
-  }
-}
-
-function startTimer() {
-  const timer = appState.meta.timer;
-  if (timer.running) return;
-  timer.running = true;
-  timer.startedAt = Date.now();
-  syncTimerUI();
-  startTimerTick();
-  saveState();
-}
-
-function pauseTimer() {
-  const timer = appState.meta.timer;
-  if (!timer.running) return;
-  timer.elapsedMs = getCurrentElapsedMs();
-  timer.running = false;
-  timer.startedAt = null;
-  stopTimerTick();
-  syncTimerUI();
-  saveState();
-}
-
-function resetTimer() {
-  appState.meta.timer = {
-    elapsedMs: 0,
-    startedAt: null,
-    running: false,
-  };
-  stopTimerTick();
-  syncTimerUI();
-  saveState();
-}
-
-function startTimerTick() {
-  stopTimerTick();
-  timerInterval = window.setInterval(() => {
-    syncTimerUI();
-  }, TIMER_INTERVAL_MS);
-}
-
-function stopTimerTick() {
-  if (timerInterval) {
-    window.clearInterval(timerInterval);
-    timerInterval = null;
-  }
-}
-
-async function initApp() {
-  await hydrateSession();
-  await loadQuestionData();
-  resetQuestionForm();
-  stageConfigs.forEach((stage) => {
-    if (!appState.stages[stage.id]?.length) {
-      drawStage(stage.id);
-    }
-  });
-  if (appState.meta.timer.running) {
-    startTimerTick();
-  }
+  const requestKey = `${stageId}-${slotIndex}`;
+  activeAiRequestKey = requestKey;
   render();
-  saveState();
-  await refreshUserList();
-  await refreshQuestionList();
+  try {
+    const result = await requestAiReview({
+      stageId,
+      question,
+      record,
+      teacherInput: record.teacherInput,
+      config,
+    });
+    record.aiWeaknesses = result.weaknesses || "";
+    record.aiSuggestions = result.suggestions || "";
+  } catch (error) {
+    const fallback = buildAiFeedback(stageId, question, record);
+    record.aiWeaknesses = fallback.weaknesses;
+    record.aiSuggestions = fallback.suggestions;
+    window.alert(`AI 整理失败，已切换本地规则整理：${error.message}`);
+  } finally {
+    activeAiRequestKey = null;
+    saveState();
+    render();
+  }
 }
 
-initApp().catch((error) => {
+stagesRoot?.addEventListener("input", (event) => {
+  const card = event.target.closest(".question-card");
+  if (!card) return;
+  const stageId = card.dataset.stageId;
+  const slotIndex = Number(card.dataset.slotIndex);
+  const record = ensureRecord(stageId, slotIndex);
+  if (event.target.classList.contains("score-input")) {
+    record.score = Number(event.target.value);
+    card.querySelector(".score-value").textContent = `${record.score} / 5`;
+  }
+  if (event.target.classList.contains("verdict-select")) {
+    record.verdict = event.target.value;
+  }
+  if (event.target.classList.contains("teacher-input")) {
+    record.teacherInput = event.target.value;
+  }
+  if (event.target.matches(".issue-tag input")) {
+    record.issues = [...card.querySelectorAll(".issue-tag input:checked")].map((input) => input.value);
+  }
+  saveState();
+  updateInterviewStats();
+});
+
+stagesRoot?.addEventListener("click", async (event) => {
+  const stageCard = event.target.closest(".stage-card");
+  if (!stageCard) return;
+  const stageId = stageCard.dataset.stageId;
+  if (event.target.classList.contains("redraw-stage-btn")) {
+    stopQuestionSpeech();
+    stopVoiceInput();
+    drawStage(stageId);
+    saveState();
+    render();
+    return;
+  }
+  const card = event.target.closest(".question-card");
+  if (!card) return;
+  const slotIndex = Number(card.dataset.slotIndex);
+  if (event.target.classList.contains("redraw-question-btn")) {
+    stopQuestionSpeech();
+    stopVoiceInput();
+    drawSingleQuestion(stageId, slotIndex);
+    saveState();
+    render();
+    return;
+  }
+  if (event.target.classList.contains("ai-enrich-btn")) {
+    await enrichAiFeedback(stageId, slotIndex);
+    return;
+  }
+  if (event.target.classList.contains("voice-input-btn")) {
+    toggleVoiceInput(stageId, slotIndex, card);
+    return;
+  }
+  if (event.target.classList.contains("speak-question-btn")) {
+    const question = getQuestion(stageId, ensureRecord(stageId, slotIndex).questionId);
+    toggleQuestionSpeech(stageId, slotIndex, question.question);
+    render();
+  }
+});
+
+async function init() {
+  await hydrateSession();
+  currentView = getInitialView();
+  const routeState = readRouteState();
+  selectedProductId = routeState.productId || null;
+  selectedOrderId = routeState.orderId || null;
+  await Promise.all([loadCatalogData(), loadRuntimeConfig()]);
+  await refreshRoleData();
+  ensureAllStagesReady();
+  render();
+}
+
+init().catch((error) => {
   console.error(error);
-  window.alert(error.message || "初始化失败。");
+  window.alert(error.message || "页面初始化失败，请刷新重试。");
 });

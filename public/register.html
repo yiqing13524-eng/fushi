@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>学生注册 | 复试资料与模拟面试平台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="login-body">
+    <main class="login-shell multi-login-shell">
+      <section class="login-card login-hero-card">
+        <div>
+          <p class="eyebrow">Student Registration</p>
+          <h1>创建你的复试平台账号</h1>
+          <p class="hero-text">
+            完成学生注册后，可以选择报考学校和专业，查看对应资料商品、购买资料并进行模拟复试与报告留档。
+          </p>
+        </div>
+        <div class="login-highlight-grid">
+          <article class="login-highlight-card">
+            <strong>先注册</strong>
+            <span>绑定学校、专业和专业代码，建立个人复试主页</span>
+          </article>
+          <article class="login-highlight-card">
+            <strong>再购资料</strong>
+            <span>先看预览，再下单购买，等待代理确认后解锁完整资料</span>
+          </article>
+          <article class="login-highlight-card">
+            <strong>继续模拟</strong>
+            <span>使用平台题库完成模拟面试，并保存自动生成的复试报告</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="login-card login-form-card">
+        <div class="auth-switch">
+          <a href="/login.html" class="auth-switch-btn">登录</a>
+          <a href="/register.html" class="auth-switch-btn active">学生注册</a>
+          <a href="/agent-register.html" class="auth-switch-btn">代理申请</a>
+        </div>
+
+        <form id="registerForm" class="login-form">
+          <label>
+            <span>真实姓名</span>
+            <input id="registerFullName" type="text" placeholder="请输入姓名" />
+          </label>
+          <label>
+            <span>手机号</span>
+            <input id="registerPhone" type="text" inputmode="tel" placeholder="请输入手机号" />
+          </label>
+          <label>
+            <span>登录账号</span>
+            <input id="registerUsername" type="text" autocomplete="username" placeholder="用于账号密码登录" />
+          </label>
+          <label>
+            <span>登录密码</span>
+            <input id="registerPassword" type="password" autocomplete="new-password" placeholder="至少 6 位" />
+          </label>
+          <label>
+            <span>报考学校</span>
+            <select id="registerSchool"></select>
+          </label>
+          <label>
+            <span>报考专业</span>
+            <select id="registerMajor"></select>
+          </label>
+          <label>
+            <span>专业代码</span>
+            <input id="registerMajorCode" type="text" readonly placeholder="选择专业后自动显示" />
+          </label>
+          <div class="login-actions-stack">
+            <button id="registerSubmitBtn" class="primary-btn" type="submit">完成注册</button>
+            <button id="wechatBindHintBtn" class="ghost-btn" type="button">了解微信绑定</button>
+          </div>
+          <p id="registerMessage" class="login-message"></p>
+        </form>
+      </section>
+    </main>
+
+    <script src="./login.js"></script>
+  </body>
+</html>

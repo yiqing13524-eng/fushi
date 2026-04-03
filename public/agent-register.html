@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>代理申请 | 复试资料与模拟面试平台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="login-body">
+    <main class="login-shell multi-login-shell">
+      <section class="login-card login-hero-card">
+        <div>
+          <p class="eyebrow">Agent Onboarding</p>
+          <h1>提交学校专业代理申请</h1>
+          <p class="hero-text">
+            代理申请只能选择已激活的学校专业。提交后会进入待审核状态，管理员通过后才会开放资料中心、订单中心、题库管理与本专业学生查看权限。
+          </p>
+        </div>
+        <div class="login-highlight-grid">
+          <article class="login-highlight-card">
+            <strong>只选激活专业</strong>
+            <span>只能申请当前开放的学校专业，停用专业不会出现在列表里</span>
+          </article>
+          <article class="login-highlight-card">
+            <strong>先审核后生效</strong>
+            <span>提交后账号状态为待审核，未通过前无法登录系统</span>
+          </article>
+          <article class="login-highlight-card">
+            <strong>权限按专业隔离</strong>
+            <span>通过后只能管理自己学校专业的资料、题库、订单和学生名单</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="login-card login-form-card">
+        <div class="auth-switch">
+          <a href="/login.html" class="auth-switch-btn">登录</a>
+          <a href="/register.html" class="auth-switch-btn">学生注册</a>
+          <a href="/agent-register.html" class="auth-switch-btn active">代理申请</a>
+        </div>
+
+        <form id="agentRegisterForm" class="login-form">
+          <label>
+            <span>真实姓名</span>
+            <input id="agentRegisterFullName" type="text" placeholder="请输入姓名" />
+          </label>
+          <label>
+            <span>手机号</span>
+            <input id="agentRegisterPhone" type="text" inputmode="tel" placeholder="请输入手机号" />
+          </label>
+          <label>
+            <span>登录账号</span>
+            <input id="agentRegisterUsername" type="text" autocomplete="username" placeholder="用于审核通过后登录" />
+          </label>
+          <label>
+            <span>登录密码</span>
+            <input id="agentRegisterPassword" type="password" autocomplete="new-password" placeholder="至少 6 位" />
+          </label>
+          <label>
+            <span>负责学校</span>
+            <select id="agentRegisterSchool"></select>
+          </label>
+          <label>
+            <span>负责专业</span>
+            <select id="agentRegisterMajor"></select>
+          </label>
+          <label>
+            <span>专业代码</span>
+            <input id="agentRegisterMajorCode" type="text" readonly placeholder="选择专业后自动显示" />
+          </label>
+          <div class="login-actions-stack">
+            <button id="agentRegisterSubmitBtn" class="primary-btn" type="submit">提交代理申请</button>
+          </div>
+          <p id="agentRegisterMessage" class="login-message"></p>
+        </form>
+      </section>
+    </main>
+
+    <script src="./login.js"></script>
+  </body>
+</html>

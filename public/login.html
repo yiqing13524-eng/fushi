@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>登录 | 浙江师范大学计算机复试模拟台</title>
+    <title>登录 | 复试资料与模拟面试平台</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -13,27 +13,68 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body class="login-body">
-    <main class="login-shell">
-      <section class="login-card">
+    <main class="login-shell multi-login-shell">
+      <section class="login-card login-hero-card">
         <div>
-          <p class="eyebrow">Admin / User Login</p>
-          <h1>浙江师范大学计算机复试模拟台</h1>
-          <p class="hero-text">只有管理员创建的账号可以登录。普通用户不能自行注册。</p>
+          <p class="eyebrow">Multi-school Retest Platform</p>
+          <h1>研究生复试资料与模拟面试平台</h1>
+          <p class="hero-text">
+            面向多学校、多专业的复试资料销售和模拟面试系统。学生可注册、购买资料并进行模拟面试，管理员和学校代理人可分别维护学校专业、资料商品和订单流转。
+          </p>
         </div>
+        <div class="login-highlight-grid">
+          <article class="login-highlight-card">
+            <strong>学生</strong>
+            <span>注册、购资料、看预览、做模拟面试、保存报告</span>
+          </article>
+          <article class="login-highlight-card">
+            <strong>学校代理人</strong>
+            <span>维护本专业资料、确认订单、查看本专业转化数据</span>
+          </article>
+          <article class="login-highlight-card">
+            <strong>管理员</strong>
+            <span>管理学校专业、商品价格、用户角色和全平台订单</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="login-card login-form-card">
+        <div class="auth-switch">
+          <a href="/login.html" class="auth-switch-btn active">登录</a>
+          <a href="/register.html" class="auth-switch-btn">学生注册</a>
+          <a href="/agent-register.html" class="auth-switch-btn">代理申请</a>
+        </div>
+
         <form id="loginForm" class="login-form">
           <label>
-            <span>账户名</span>
-            <input id="loginUsername" type="text" autocomplete="username" placeholder="请输入账户名" />
+            <span>报考学校</span>
+            <select id="loginSchool"></select>
+          </label>
+          <label>
+            <span>报考专业</span>
+            <select id="loginMajor"></select>
+          </label>
+          <label>
+            <span>专业代码</span>
+            <input id="loginMajorCode" type="text" readonly placeholder="选择专业后自动显示" />
+          </label>
+          <label>
+            <span>账号 / 手机号</span>
+            <input id="loginIdentifier" type="text" autocomplete="username" placeholder="请输入账号或手机号" />
           </label>
           <label>
             <span>密码</span>
             <input id="loginPassword" type="password" autocomplete="current-password" placeholder="请输入密码" />
           </label>
-          <button id="loginSubmitBtn" class="primary-btn" type="submit">登录系统</button>
+          <div class="login-actions-stack">
+            <button id="loginSubmitBtn" class="primary-btn" type="submit">登录系统</button>
+            <button id="wechatLoginBtn" class="ghost-btn" type="button">微信登录 / 绑定入口</button>
+          </div>
           <p id="loginMessage" class="login-message"></p>
         </form>
       </section>
     </main>
+
     <script src="./login.js"></script>
   </body>
 </html>

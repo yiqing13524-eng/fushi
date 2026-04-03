@@ -46,8 +46,28 @@ function getAdminSeedConfig() {
   };
 }
 
+function getWechatConfig() {
+  return {
+    appId: firstNonEmpty(process.env.WECHAT_APP_ID),
+    appSecret: firstNonEmpty(process.env.WECHAT_APP_SECRET),
+    mchId: firstNonEmpty(process.env.WECHAT_MCH_ID),
+    mchKey: firstNonEmpty(process.env.WECHAT_MCH_KEY),
+    apiV3Key: firstNonEmpty(process.env.WECHAT_API_V3_KEY, process.env.WECHAT_MCH_KEY),
+    notifyUrl: firstNonEmpty(process.env.WECHAT_NOTIFY_URL),
+    merchantSerialNo: firstNonEmpty(process.env.WECHAT_MERCHANT_SERIAL_NO),
+    privateKeyPath: firstNonEmpty(process.env.WECHAT_PRIVATE_KEY_PATH),
+    privateKeyPem: firstNonEmpty(process.env.WECHAT_PRIVATE_KEY_PEM),
+    platformCertPath: firstNonEmpty(process.env.WECHAT_PLATFORM_CERT_PATH),
+    platformCertPem: firstNonEmpty(process.env.WECHAT_PLATFORM_CERT_PEM),
+    payPublicKeyPath: firstNonEmpty(process.env.WECHAT_PAY_PUBLIC_KEY_PATH),
+    payPublicKeyPem: firstNonEmpty(process.env.WECHAT_PAY_PUBLIC_KEY_PEM),
+    payPublicKeyId: firstNonEmpty(process.env.WECHAT_PAY_PUBLIC_KEY_ID),
+  };
+}
+
 module.exports = {
   getAppConfig,
   getDbConfig,
   getAdminSeedConfig,
+  getWechatConfig,
 };
