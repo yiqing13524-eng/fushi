@@ -1,4 +1,4 @@
-# 复试系统
+# fushi
 
 基于 `Node.js + Express + MySQL` 的复试模拟系统，支持：
 
